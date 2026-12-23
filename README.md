@@ -11,7 +11,9 @@ upstream project, so please report FreeBSD problems to that fork.
 ```sh
 git clone https://github.com/bellhyve/blood-freebsd-port.git
 cp -R blood-freebsd-port/lang/blood /usr/ports/lang/
-cd /usr/ports/lang/blood && make install clean
+cd /usr/ports/lang/blood
+make install-missing-packages   # LLVM 21 as a package, not built from source
+make install clean
 ```
 
 Building needs LLVM 21 and about 13 GB of memory at 56 jobs. Use `MAKE_JOBS_NUMBER` to lower it.
