@@ -1,0 +1,10 @@
+Blood is a systems programming language that compiles to native code and
+WebAssembly. It checks ownership at compile time, with no garbage collector
+and no lifetime parameters.
+
+Functions list the services they use, such as the file system or the clock,
+so tests can replace them. Checks and tests are incremental, and
+property-based testing, model checking and structured concurrency are built in.
+
+Blood is early pre-alpha and changes without backward compatibility. This is
+a community port to FreeBSD, maintained outside the upstream project.

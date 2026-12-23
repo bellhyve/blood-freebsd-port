@@ -1,0 +1,14 @@
+[
+{ type: install
+  message: <<EOM
+Programs built by Blood target CPUs with AVX2 (x86-64-v3) by default. To build
+for any amd64 CPU, set BLOOD_CPU=generic.
+
+Blood is early pre-alpha, and its cryptography and TLS are unaudited. Do not
+use them in production.
+
+Please report FreeBSD problems to https://github.com/bellhyve/blood, not to the
+upstream project.
+EOM
+}
+]
