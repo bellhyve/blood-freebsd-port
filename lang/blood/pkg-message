@@ -1,8 +1,9 @@
 [
 { type: install
   message: <<EOM
-Programs built by Blood target CPUs with AVX2 (x86-64-v3) by default. To build
-for any amd64 CPU, set BLOOD_CPU=generic.
+Programs made with "blood build" need a CPU with AVX2 (Intel Haswell, AMD Zen
+or newer) and crash with an illegal instruction on older ones. To build for any
+amd64 CPU, set BLOOD_CPU=generic in the environment.
 
 Blood is early pre-alpha, and its cryptography and TLS are unaudited. Do not
 use them in production.

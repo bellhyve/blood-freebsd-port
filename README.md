@@ -16,8 +16,8 @@ cd /usr/ports/lang/blood && make install clean
 
 Building needs LLVM 21 and about 13 GB of memory at 56 jobs. Use `MAKE_JOBS_NUMBER` to lower it.
 
-The compiler runs on any amd64 CPU. Programs you build with it target AVX2 by default; set
-`BLOOD_CPU=generic` to build for older CPUs.
+The compiler runs on any amd64 CPU. Programs you make with `blood build` need AVX2 by default and
+crash with an illegal instruction on older CPUs. Set `BLOOD_CPU=generic` to build for any amd64 CPU.
 
 ## How it bootstraps
 
