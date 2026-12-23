@@ -1,0 +1,14 @@
+Command-line tools from the Blood project, written entirely in Blood:
+
+bawk		awk interpreter
+bcsv		CSV and TSV counter, filter and converter
+bdiff		diff and unified patch tool
+bdu		disk usage analyzer
+bfd		file finder that takes fd's options
+bgrep		recursive search that takes ripgrep's options
+bjq		JSON filter that takes jq's expressions
+bsort		text and binary record sorter
+bsqlite		runs SQL scripts on SQLite databases
+btoml		TOML query and edit tool
+
+blood-tools makes rg, fd, du, jq and awk run the Blood versions.

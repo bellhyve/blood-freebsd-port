@@ -1,6 +1,6 @@
 PORTNAME=	blood
 DISTVERSIONPREFIX=	freebsd-
-DISTVERSION=	0.0.19.20261223
+DISTVERSION=	0.0.20.20261223
 CATEGORIES=	lang
 MASTER_SITES=	https://github.com/bellhyve/blood/releases/download/freebsd-${_BOOTSTRAP_VERSION}/:bootstrap
 DISTFILES=	${_BOOTSTRAP_NAME}.tar.xz:bootstrap
