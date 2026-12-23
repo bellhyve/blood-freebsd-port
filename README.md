@@ -1,16 +1,38 @@
-# FreeBSD port for Blood
+# FreeBSD ports for Blood
 
-The `lang/blood` port of [Blood](https://blood-lang.org), built from the FreeBSD branch at
-[bellhyve/blood](https://github.com/bellhyve/blood/tree/freebsd). It is maintained outside the
-upstream project, so please report FreeBSD problems to that fork.
+Ports of [Blood](https://blood-lang.org), built from the FreeBSD branch at
+[bellhyve/blood](https://github.com/bellhyve/blood/tree/freebsd):
+
+- `lang/blood`: the compiler
+- `sysutils/blood-tools`: `bgrep`, `bfd`, `bdu`, `bjq`, `bawk` and other tools written in Blood,
+  which need neither the compiler nor LLVM
+
+They are maintained outside the upstream project, so please report FreeBSD problems to that fork.
 
 **Supported:** FreeBSD 14.5 and later, and 15.1 and later, on amd64.
 
 ## Install
 
+Signed packages for FreeBSD 14 and 15, as root:
+
+```sh
+mkdir -p /usr/local/etc/pkg/repos
+fetch -o /usr/local/etc/pkg/blood.pub https://blood.freebsd-pkgmir.belltower.it/blood.pub
+fetch -o /usr/local/etc/pkg/repos/blood.conf https://blood.freebsd-pkgmir.belltower.it/blood.conf
+pkg update -r blood
+pkg install blood-tools   # the tools
+pkg install blood         # the compiler; brings in LLVM 21, about 2 GB
+```
+
+Run `blood-tools shim` and put `~/.blood/shims` first on your `PATH` to make `rg`, `fd` and `du` run
+the Blood versions.
+
+## Build from ports
+
 ```sh
 git clone https://github.com/bellhyve/blood-freebsd-port.git
 cp -R blood-freebsd-port/lang/blood /usr/ports/lang/
+cp -R blood-freebsd-port/sysutils/blood-tools /usr/ports/sysutils/
 cd /usr/ports/lang/blood
 make install-missing-packages   # LLVM 21 as a package, not built from source
 make install clean
@@ -29,8 +51,10 @@ on every supported release. `make BLOOD_BOOTSTRAP=yes` always uses the bootstrap
 
 ## Updating
 
-1. Tag the fork `freebsd-<upstream version>.<yyyymmdd>` and set `DISTVERSION` to match.
-2. Run `make makesum`, build, and install the port.
+1. Tag the fork `freebsd-<upstream version>.<yyyymmdd>` and set `DISTVERSION` to match in both ports.
+2. Run `make makesum`, build, and install each port.
 3. Make a new bootstrap only when the current one can't build the new source. On the oldest
    supported FreeBSD, set `_BOOTSTRAP_VERSION` to `DISTVERSION`, run `make bootstrap-tarball`,
    attach the file to the fork's release for that tag, and run `make makesum` again.
+
+Every merge from upstream is recorded in [MERGELOG.md](MERGELOG.md).
