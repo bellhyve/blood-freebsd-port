@@ -1,0 +1,323 @@
+#!/usr/bin/env python3
+"""Merge upstream Blood into the FreeBSD branch, build it, test it, and write a report.
+
+Runs from ~/blood-nightly. A merge that builds is pushed to the branch `nightly`; one where nothing
+fails on FreeBSD alone also moves `freebsd` forward. It never forces `freebsd`, tags or publishes.
+usage: nightly.py [--no-merge] [--no-agent]
+"""
+import concurrent.futures as cf, json, os, re, shlex, subprocess, sys, time
+
+ROOT = os.path.expanduser("~/blood-nightly")
+HERE = os.path.dirname(os.path.abspath(__file__))
+STATE, REPO, MAC = f"{ROOT}/state", f"{ROOT}/blood", f"{ROOT}/mac/blood"
+CONF = json.load(open(f"{STATE}/conf.json"))
+HOSTS = CONF["hosts"]                      # [{"name": "14.5", "ssh": "root@…", "jobs": 6}], builder first
+KEY = ["-i", CONF["jail_key"], "-o", "IdentitiesOnly=yes"] if "jail_key" in CONF else []
+RUN = time.strftime("%Y%m%d-%H%M")
+LOG = f"{STATE}/runs/{RUN}"
+os.makedirs(LOG, exist_ok=True)
+
+
+def say(msg):
+    print(time.strftime("%H:%M:%S"), msg, flush=True)
+
+
+def sh(cmd, cwd=REPO, timeout=600, check=True, env=None, data=None):
+    p = subprocess.run(cmd, cwd=cwd, input=data, capture_output=True, timeout=timeout,
+                       env={**os.environ, **(env or {})})
+    out = (p.stdout + p.stderr).decode("utf-8", "replace")
+    if check and p.returncode:
+        raise RuntimeError(f"{' '.join(map(str, cmd))[:160]}: exit {p.returncode}\n{out[-2000:]}")
+    return p.returncode, out
+
+
+def git(*a, **k):
+    return sh(["git", *a], **k)[1].strip()
+
+
+def github(*a):
+    """A git command that talks to GitHub, tried three times."""
+    for wait in (30, 120, 0):
+        try:
+            return git(*a)
+        except (RuntimeError, subprocess.TimeoutExpired):
+            if not wait:
+                raise
+            time.sleep(wait)
+
+
+def ssh(host, script, timeout=600, data=None, check=True):
+    return sh(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=30", "-o", "ServerAliveInterval=30",
+               *KEY, host["ssh"], script if data is not None else "sh -s"],
+              timeout=timeout, data=data if data is not None else script.encode(), check=check)[1]
+
+
+def job(host, name, script, limit):
+    """Run a long script detached on the host, so a dropped connection cannot kill it."""
+    d = f"/root/w/nightly/{name}"
+    ssh(host, f"rm -rf {d}; mkdir -p {d}; cat > {d}/run", data=script.encode())
+    ssh(host, f"daemon -f sh -c 'sh {d}/run > {d}/out 2>&1; echo $? > {d}/rc'")
+    end = time.time() + limit
+    while time.time() < end:
+        time.sleep(30)
+        try:
+            got = ssh(host, f"cat {d}/rc 2>/dev/null || echo running", timeout=90).strip()
+        except (RuntimeError, subprocess.TimeoutExpired):
+            continue
+        if got != "running":
+            return int(got), ssh(host, f"cat {d}/out")
+    raise RuntimeError(f"{name} on {host['name']} still running after {limit // 60} minutes")
+
+
+# --- merging -------------------------------------------------------------------------------
+
+OS_LINE = re.compile(r"target_os\(\)|\.MacOs|\.macos\(\)|@target\(|os\.linux\(\)|os: \"|TargetOsKind|darwin", re.I)
+OS_SKIP = re.compile(r"^(pkg/ui/|compiler/dev_(x64|arm64)/)")
+
+
+def os_lines(old, new):
+    """Lines upstream added that choose by operating system: where FreeBSD gets forgotten."""
+    out, path = [], ""
+    for l in git("diff", "-U0", old, new, "--", "*.blood").split("\n"):
+        if l.startswith("+++ "):
+            path = l[6:]
+        elif l.startswith("+") and not OS_SKIP.match(path) and OS_LINE.search(l) and not l[1:].lstrip().startswith("//"):
+            out.append(f"{path}: {l[1:].strip()[:200]}")
+    return out
+
+
+def blood_check():
+    out = sh([MAC, "check"], timeout=1800, check=False, env=MAC_ENV)[1]
+    errs = [l[:400] for l in out.split("\n") if re.search(r"rejected|^error|root cause", l)]
+    return [] if "ok: check" in out and not errs else (errs or [out[-1500:]])
+
+
+MAC_ENV = {"BLOOD_DB": f"{ROOT}/mac/db", "DEVELOPER_DIR": "/Library/Developer/CommandLineTools"}
+
+
+def agent(task):
+    if "--no-agent" in sys.argv:
+        raise RuntimeError("the merge needs the agent, which is off")
+    say("agent: " + task.split("\n")[0])
+    prompt = open(f"{HERE}/AGENT.md").read() + "\n\n# Task\n\n" + task
+    out = sh([os.path.expanduser("~/.opencode/bin/opencode"), "run", "--model", CONF["model"], "--standalone", "--auto", "--title", f"blood nightly {RUN}", prompt],
+             timeout=5400, check=False)[1]
+    open(f"{LOG}/agent.log", "a").write(out + "\n=====\n")
+
+
+def unresolved():
+    marked = sh(["git", "grep", "-lE", "^(<<<<<<<|>>>>>>>) "], check=False)[1].split()
+    return sorted(f for f in marked if not f.endswith(".md"))
+
+
+def merge(info):
+    github("fetch", "-q", "upstream", "dev")
+    github("fetch", "-q", "fork", "freebsd")
+    git("merge", "--abort", check=False)
+    git("reset", "-q", "--hard")
+    git("clean", "-fdq")
+    # Go on from last night's merge unless the published branch has moved past it.
+    have = sh(["git", "rev-parse", "-q", "--verify", "nightly"], check=False)[0] == 0
+    if have and sh(["git", "merge-base", "--is-ancestor", "fork/freebsd", "nightly"], check=False)[0] == 0:
+        git("checkout", "-q", "nightly")
+    else:
+        git("checkout", "-q", "-B", "nightly", "fork/freebsd")
+    base, tip = git("merge-base", "HEAD", "upstream/dev"), git("rev-parse", "upstream/dev")
+    info["start"], info["tip"] = git("rev-parse", "HEAD"), tip[:8]
+    info["commits"] = int(git("rev-list", "--count", f"{base}..{tip}"))
+    if not info["commits"]:
+        return False
+    sh(["git", "merge", "--no-commit", "--no-ff", "upstream/dev"], check=False)
+    conflicts = git("diff", "--name-only", "--diff-filter=U").split()
+    for f in conflicts:
+        if f in unresolved():
+            sh(["git", "checkout", "-q", "--conflict=diff3", "--", f], check=False)
+    info["conflicts"], lines = len(conflicts), os_lines(base, tip)
+    say(f"{info['commits']} commits, {len(conflicts)} conflicts, {len(lines)} new OS-dependent lines")
+    task = []
+    if unresolved():
+        task.append("Resolve the merge conflicts in these files:\n" + "\n".join(unresolved()))
+    if lines:
+        task.append("Upstream added these lines that depend on the operating system. Check that each is right for "
+                    "FreeBSD, and fix those that are not:\n" + "\n".join(lines[:300]))
+    if task:
+        agent("\n\n".join(task))
+    for attempt in range(3):
+        bad = unresolved()
+        errs = [f"unresolved conflict markers: {' '.join(bad)}"] if bad else blood_check()
+        if not errs:
+            break
+        if attempt == 2:
+            raise RuntimeError("the merge does not compile:\n" + "\n".join(errs[:8]))
+        agent("`blood check` rejects the merged tree. Fix it:\n" + "\n".join(errs[:40]))
+    if git("rev-parse", "HEAD") != info["start"]:
+        raise RuntimeError("the agent committed, which it must not do")
+    git("add", "-A")
+    git("commit", "-qm", f"Merge upstream dev ({tip[:8]}) into freebsd")
+    return True
+
+
+# --- building and testing --------------------------------------------------------------------
+
+BUILD = r"""
+set -e
+F=/root/w/f; rm -rf $F/db* $F/b[123] $F/rel; mkdir -p $F/h $F/t; cd /root/src-t
+E="env HOME=$F/h TMPDIR=$F/t BLOOD_CALLS=off BLOOD_OBJ_CACHE=0 BLOOD_CPU=generic BLOOD_CC=/usr/local/bin/clang21"
+b() { $E BLOOD_STD_STORE=0 BLOOD_JOBS=28 nice $1 --db $F/db$3 build blood.drive.main -o $2 > $F/log$3 2>&1 || {
+	echo "stage $3 failed"; grep -v icf= $F/log$3 | tail -12 | cut -c1-400; exit 1; }; }
+b $F/bs/*/blood $F/b1 1; b $F/b1 $F/b2 2; b $F/b2 $F/b3 3
+cmp $F/b2 $F/b3 || { echo "the compiler does not rebuild itself identically"; exit 1; }
+mkdir $F/rel; cp $F/b3 $F/rel/blood; $E $F/rel/blood build --std-store $F/rel/std-store > /dev/null 2>&1
+"""
+
+# Everything in dirs.txt, plus packages upstream added since.
+SUITES = r"""
+cd /root/src-t; D=/root/w/nightly/dirs
+for p in apps/*/package.blood pkg/*/package.blood; do
+	d=${p%/package.blood}; grep -qE "^$d(/|$)" $D || { find $d -name '*_tests.blood' | grep -q . && echo $d; }
+done > /tmp/newdirs
+rm -rf /home/bloodtest/st; sh /root/w/nr.sh nightly JOBS $(cat $D /tmp/newdirs) > /dev/null 2>&1; true
+"""
+
+NAME = re.compile(r"^(.*) \(depth \d+, \w+\) \w+$")
+
+
+def failures(logs):
+    """{test name: first line of its failure} from the suites' logs."""
+    out = {}
+    for text in logs.values():
+        name = None
+        for l in text.split("\n"):
+            m = NAME.match(l)
+            if m:
+                name = m.group(1)
+            elif re.match(r"  (fail|timeout) cases", l) and name:
+                out[name] = l.strip()[:300]
+            elif l.startswith("refused ") and ": [" in l:
+                out[l[8:l.index(": [")]] = l[l.index(": ["):][2:300]
+    return out
+
+
+def suites(host):
+    ssh(host, "mkdir -p /root/w/nightly; cat > /root/w/nightly/dirs", data=open(f"{HERE}/dirs.txt", "rb").read())
+    job(host, "suites", SUITES.replace("JOBS", str(host["jobs"])), 4 * 3600)
+    logs, name = {}, None
+    raw = ssh(host, "cd /home/bloodtest/nightly; for f in *.log; do echo \"@@@@ $f\"; grep -v icf= $f; done; echo '@@@@ summary'; cat summary",
+              timeout=300)
+    for l in raw.split("\n"):
+        if l.startswith("@@@@ "):
+            name = l[5:]
+            logs[name] = ""
+        else:
+            logs[name] += l + "\n"
+    open(f"{LOG}/{host['name']}.log", "w").write(raw)
+    summary = logs.pop("summary").strip().split("\n")
+    dead = [s.split()[0] for s in summary if "listed=" not in s]
+    return {"fails": failures(logs), "suites": len(summary), "clean": sum("rc=0" in s for s in summary), "dead": dead}
+
+
+def again(host, test):
+    """Whether `test` passes when run by itself."""
+    q = shlex.quote(f"cd src; export PATH=$HOME/cbin:$HOME/rel:/usr/local/bin:$PATH; "
+                    f"blood --db $HOME/st/retry test {shlex.quote(test)} --timeout 600")
+    return "passed=1 failed=0" in ssh(host, f"su -l bloodtest -c {q}", timeout=1800, check=False)
+
+
+def on_mac(test):
+    """'pass', 'fail', or 'unknown' when the test cannot run here."""
+    try:
+        out = sh([MAC, "test", test, "--timeout", "600"], timeout=2400, check=False, env=MAC_ENV)[1]
+    except subprocess.TimeoutExpired:
+        return "unknown"
+    m = re.search(r"passed=(\d+) failed=(\d+) skipped=\d+ refused=(\d+)", out)
+    if not m or m.group(0).startswith("passed=0 failed=0"):
+        return "unknown"
+    return "pass" if m.group(2) == "0" and m.group(3) == "0" else "fail"
+
+
+def push(ref):
+    if CONF.get("push"):
+        github("push", "-q", "fork", ref)
+
+
+def test_all(info):
+    src = subprocess.run(["git", "archive", "--format=tar", "HEAD"], cwd=REPO, capture_output=True, check=True).stdout
+    for h in HOSTS:
+        ssh(h, "rm -rf /root/src-t; mkdir /root/src-t; tar xf - -C /root/src-t", data=src)
+    say("building the compiler from the bootstrap")
+    rc, out = job(HOSTS[0], "build", BUILD, 3 * 3600)
+    if rc:
+        raise RuntimeError("the build failed:\n" + out[-1500:])
+    rel = subprocess.run(["ssh", "-o", "BatchMode=yes", *KEY, HOSTS[0]["ssh"], "tar cf - -C /root/w/f/rel ."],
+                         capture_output=True, check=True).stdout
+    for h in HOSTS:
+        ssh(h, "rm -rf /root/rel2; mkdir /root/rel2; tar xpf - -C /root/rel2; /root/rel2/blood --version", data=rel)
+    push("+HEAD:refs/heads/nightly")
+    say("running every suite")
+    with cf.ThreadPoolExecutor() as ex:
+        res = dict(zip([h["name"] for h in HOSTS], ex.map(suites, HOSTS)))
+    known = set(open(f"{STATE}/known.txt").read().split("\n"))
+    seen, ours, upstream, unsure, flaky = {}, [], [], [], []
+    for h in HOSTS:
+        for t, why in res[h["name"]]["fails"].items():
+            if t not in known:
+                seen.setdefault(t, []).append((h, why))
+    say(f"{len(seen)} failures not on the known list")
+    for t, where in list(seen.items())[:40]:
+        if all(again(h, t) for h, _ in where):
+            flaky.append(t)
+            continue
+        r = on_mac(t)
+        {"fail": upstream, "pass": ours, "unknown": unsure}[r].append(t)
+        open(f"{LOG}/new.txt", "a").write(f"{r}\t{t}\t{[h['name'] for h, _ in where]}\t{where[0][1]}\n")
+    info.update(ours=ours, upstream=upstream, unsure=unsure, flaky=flaky, skipped=max(0, len(seen) - 40),
+                suites={n: f"{r['clean']}/{r['suites']}" for n, r in res.items()},
+                dead={n: r["dead"] for n, r in res.items() if r["dead"]})
+
+
+def report(info, error):
+    def names(title, l):
+        return [f"\n{title} ({len(l)}):"] + ["- " + t[:110] for t in l[:6]] + (["- …"] if len(l) > 6 else []) if l else []
+    bad = error or info.get("ours") or info.get("dead") or info.get("skipped")
+    if not error and "suites" not in info:
+        return "Blood nightly: nothing new upstream."
+    out = [("❌" if error else "⚠️" if bad or info.get("unsure") else "✅") + " Blood nightly"]
+    if info.get("commits"):
+        out.append(f"Merged {info['commits']} upstream commits to {info['tip']}, {info.get('conflicts', 0)} conflicts.")
+    if error:
+        out.append("Stopped: " + error[:900])
+    else:
+        out.append("Rebuilds itself identically. Clean suites: " + ", ".join(f"{n} {s}" for n, s in info["suites"].items()))
+        out += names("Broken on FreeBSD only", info["ours"]) + names("Could not compare with macOS", info["unsure"])
+        out += names("Broken upstream too", info["upstream"])
+        if info["flaky"]:
+            out.append(f"\n{len(info['flaky'])} failed once, then passed alone.")
+        for n, d in info["dead"].items():
+            out.append(f"\nSuites that died on {n}: {' '.join(d)}")
+        if info["skipped"]:
+            out.append(f"\n{info['skipped']} more new failures were not looked at.")
+        if info.get("pushed"):
+            out.append("\nPushed to the freebsd branch. Ready to release when you are.")
+    return "\n".join(out)
+
+
+def main():
+    info, error = {}, None
+    try:
+        if merge(info) if "--no-merge" not in sys.argv else True:
+            test_all(info)
+            if not (info["ours"] or info["unsure"] or info["dead"] or info["skipped"]):
+                push("HEAD:refs/heads/freebsd")
+                info["pushed"] = True
+    except Exception as e:
+        error = str(e) or repr(e)
+        say("stopped: " + error)
+    text = report(info, error)
+    json.dump({**info, "error": error}, open(f"{LOG}/result.json", "w"), indent=1)
+    open(f"{STATE}/report.txt", "w").write(text)
+    print(text)
+    if "page" in CONF:
+        sh([CONF["page"], text], cwd=ROOT, check=False, env={"PAGE_SRC": "blood-nightly", "PAGE_SILENT": "" if error or info.get("ours") else "1"})
+
+
+main()
