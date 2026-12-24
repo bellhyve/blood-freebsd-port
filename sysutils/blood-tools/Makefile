@@ -1,6 +1,6 @@
 PORTNAME=	blood-tools
 DISTVERSIONPREFIX=	freebsd-
-DISTVERSION=	0.0.20.20261223
+DISTVERSION=	0.0.22.20261224
 CATEGORIES=	sysutils textproc
 
 MAINTAINER=	daniel@belltech.it

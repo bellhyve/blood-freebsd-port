@@ -1,5 +1,5 @@
-TIMESTAMP = 1798062742
-SHA256 (blood-bootstrap-0.0.19.20261223-freebsd14-amd64.tar.xz) = 356e5e9bbedafb44a582e0234c57d4998798a524bc41fd0cfa7ec814322c56a1
-SIZE (blood-bootstrap-0.0.19.20261223-freebsd14-amd64.tar.xz) = 15203124
-SHA256 (bellhyve-blood-freebsd-0.0.20.20261223_GH0.tar.gz) = 69aebbaf64025e174f49f0a68ccf0c3911ae25751582befbd531fed0e35699b6
-SIZE (bellhyve-blood-freebsd-0.0.20.20261223_GH0.tar.gz) = 49064601
+TIMESTAMP = 1798140727
+SHA256 (blood-bootstrap-0.0.22.20261224-freebsd14-amd64.tar.xz) = 6852c30fc14ad5eb7847083e0be22b5fa76847854847829662691fb5e7377835
+SIZE (blood-bootstrap-0.0.22.20261224-freebsd14-amd64.tar.xz) = 16376804
+SHA256 (bellhyve-blood-freebsd-0.0.22.20261224_GH0.tar.gz) = 4875d9577474123d22ef0b117171d5120723fc40624546f42299c1070da63ac7
+SIZE (bellhyve-blood-freebsd-0.0.22.20261224_GH0.tar.gz) = 50933099

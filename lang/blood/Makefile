@@ -1,6 +1,6 @@
 PORTNAME=	blood
 DISTVERSIONPREFIX=	freebsd-
-DISTVERSION=	0.0.20.20261223
+DISTVERSION=	0.0.22.20261224
 CATEGORIES=	lang
 MASTER_SITES=	https://github.com/bellhyve/blood/releases/download/freebsd-${_BOOTSTRAP_VERSION}/:bootstrap
 DISTFILES=	${_BOOTSTRAP_NAME}.tar.xz:bootstrap
@@ -25,7 +25,7 @@ GH_ACCOUNT=	bellhyve
 # The compiler is written in Blood. An installed lang/blood builds it if there
 # is one; otherwise the bootstrap compiler does. BLOOD_BOOTSTRAP=yes always
 # uses the bootstrap.
-_BOOTSTRAP_VERSION=	0.0.19.20261223
+_BOOTSTRAP_VERSION=	0.0.22.20261224
 _BOOTSTRAP_NAME=	blood-bootstrap-${_BOOTSTRAP_VERSION}-freebsd14-${ARCH}
 _BOOTSTRAP_DIR=		${WRKDIR}/${_BOOTSTRAP_NAME}
 
