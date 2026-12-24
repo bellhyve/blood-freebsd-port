@@ -99,10 +99,14 @@ def agent(task):
     if "--no-agent" in sys.argv:
         raise RuntimeError("the merge needs the agent, which is off")
     say("agent: " + task.split("\n")[0])
-    prompt = open(f"{HERE}/AGENT.md").read() + "\n\n# Task\n\n" + task
-    out = sh([os.path.expanduser("~/.opencode/bin/opencode"), "run", "--model", CONF["model"], "--standalone", "--auto", "--title", f"blood nightly {RUN}", prompt],
-             timeout=5400, check=False)[1]
+    rules = open(f"{HERE}/AGENT.md").read()
+    rc, out = sh(["claude", "-p", "--model", CONF["model"], "--permission-mode", "acceptEdits", "--strict-mcp-config",
+                  "--setting-sources", "user", "--append-system-prompt", rules, "--tools", "Read,Edit,Write,Grep,Glob,Bash",
+                  "--allowedTools", ",".join(f"Bash(git {c}:*)" for c in ("diff", "show", "log", "grep", "status", "blame"))],
+                 timeout=3 * 3600, check=False, data=task.encode())
     open(f"{LOG}/agent.log", "a").write(out + "\n=====\n")
+    if rc:
+        raise RuntimeError("the merge agent failed:\n" + out[-600:])
 
 
 def unresolved():
@@ -134,14 +138,11 @@ def merge(info):
             sh(["git", "checkout", "-q", "--conflict=diff3", "--", f], check=False)
     info["conflicts"], lines = len(conflicts), os_lines(base, tip)
     say(f"{info['commits']} commits, {len(conflicts)} conflicts, {len(lines)} new OS-dependent lines")
-    task = []
     if unresolved():
-        task.append("Resolve the merge conflicts in these files:\n" + "\n".join(unresolved()))
-    if lines:
-        task.append("Upstream added these lines that depend on the operating system. Check that each is right for "
-                    "FreeBSD, and fix those that are not:\n" + "\n".join(lines[:300]))
-    if task:
-        agent("\n\n".join(task))
+        agent("Resolve the merge conflicts in these files:\n" + "\n".join(unresolved()))
+    for n in range(0, len(lines), 150):
+        agent("Upstream added these lines that depend on the operating system. Check that each is right for "
+              "FreeBSD, and fix those that are not:\n" + "\n".join(lines[n:n + 150]))
     for attempt in range(3):
         bad = unresolved()
         errs = [f"unresolved conflict markers: {' '.join(bad)}"] if bad else blood_check()
