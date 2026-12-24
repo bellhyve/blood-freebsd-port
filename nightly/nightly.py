@@ -309,7 +309,7 @@ def main():
             test_all(info)
             if not (info["ours"] or info["unsure"] or info["dead"] or info["skipped"]):
                 push("HEAD:refs/heads/freebsd")
-                info["pushed"] = True
+                info["pushed"] = CONF.get("push", False)
     except Exception as e:
         error = str(e) or repr(e)
         say("stopped: " + error)
