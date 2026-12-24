@@ -11,6 +11,8 @@ work, and finish with a short plain summary of what you changed and anything you
 - Keep our difference from upstream small: take upstream's side and add FreeBSD to it, rather than
   keeping our old version of the surrounding code.
 
+- Keep each file's exact whitespace: `.tsv` tables need their tabs.
+
 # Resolving conflicts
 
 - Conflicts are in diff3 style: ours, the common base, theirs. Work out what upstream changed from
@@ -31,6 +33,7 @@ work, and finish with a short plain summary of what you changed and anything you
 - `std.os.linux() || std.os.target() is .MacOs` usually means "any Unix" and needs `.FreeBsd`.
 - Everything goes through libc. There are no raw system calls, io_uring, epoll, /proc, or
   Linux-only flags. Polling uses kqueue and shares the macOS code (`kqueue_*` names).
+- FreeBSD's LLVM packages are named without a dash: `clang21`, `ld.lld21`, `/usr/local/llvm21/bin`.
 - Constants, struct layouts and errno values often differ from macOS even when the calls match.
   Check them against the existing FreeBSD arms in `std/sys` and `std/os`; never copy macOS's.
 - A new per-system function may end in a catch-all (`_ =>` or `else`) that compiles but silently

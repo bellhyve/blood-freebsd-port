@@ -304,11 +304,12 @@ def test_all(info):
     say("running every suite")
     with cf.ThreadPoolExecutor() as ex:
         res = dict(zip([h["name"] for h in HOSTS], ex.map(suites, HOSTS)))
-    known = set(open(f"{STATE}/known.txt").read().split("\n"))
+    listed = open(f"{STATE}/known.txt").read().split("\n")  # test names; a trailing * matches any ending
+    known, prefixes = set(listed), tuple(k[:-1] for k in listed if k.endswith("*"))
     seen, ours, upstream, unsure, flaky = {}, [], [], [], []
     for h in HOSTS:
         for t, why in res[h["name"]]["fails"].items():
-            if t not in known:
+            if t not in known and not t.startswith(prefixes):
                 seen.setdefault(t, []).append((h, why))
     say(f"{len(seen)} failures not on the known list")
     for t, where in list(seen.items())[:40]:
