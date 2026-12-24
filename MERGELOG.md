@@ -2,6 +2,21 @@
 
 What each merge of upstream `dev` into the `freebsd` branch cost, newest first.
 
+## 2026-12-24: `79237dc2` to `932e591b`
+
+- **Upstream:** 718 commits, 2552 files, one day of work.
+- **Conflicts:** 47, resolved by the agent in the nightly job (`nightly/`), which also read the 558
+  lines upstream added that depend on the operating system. That took it 28 minutes.
+- **FreeBSD gaps it found that compile without complaint:** wrong open flags in the test runner, no
+  stack bounds for the profiler, and polling where kqueue works for waiting on a child to exit.
+- **Fixed by hand afterwards:** a tab the agent lost in a table, three fingerprints, tests that left
+  FreeBSD out, and a real bug: upstream's new linker search did not know the name `ld.lld21`, so with
+  two LLVMs installed clang 21 could be paired with the older linker.
+- **Suites:** 131 of 148 clean on 14.5 and 15.1. No repeatable failure is new to FreeBSD: four new
+  ones fail on macOS with upstream's own source too.
+- **Bootstrap:** the published `0.0.19.20261223` can no longer build this; the last release can. The
+  result rebuilds itself identically.
+
 ## 2026-12-23: `47f9ad81` to `79237dc2`
 
 - **Upstream:** 30 commits, 372 files.
