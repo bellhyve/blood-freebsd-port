@@ -15,7 +15,9 @@ work, and finish with a short plain summary of what you changed and anything you
 
 - Conflicts are in diff3 style: ours, the common base, theirs. Work out what upstream changed from
   base to theirs, take that, then put back what ours added for FreeBSD.
-- Remove every conflict marker. The caller runs `blood check` afterwards and returns any errors.
+- Remove every conflict marker. The caller builds a compiler from the result
+  and runs `blood check` with it afterwards, and returns any errors. You can run `blood check` too, but
+  that compiler is from an earlier night: if it rejects upstream's own new syntax, that is not a mistake.
 
 # FreeBSD in this codebase
 

@@ -3,9 +3,9 @@
 
 Runs from ~/blood-nightly. A merge that builds is pushed to the branch `nightly`; one where nothing
 fails on FreeBSD alone also moves `freebsd` forward. It never forces `freebsd`, tags or publishes.
-usage: nightly.py [--no-merge] [--no-agent]
+usage: nightly.py [--no-merge] [--no-agent] [--resume]   (--resume: the merge is already committed on HEAD)
 """
-import concurrent.futures as cf, json, os, re, shlex, subprocess, sys, time
+import concurrent.futures as cf, json, os, re, shlex, shutil, subprocess, sys, time
 
 ROOT = os.path.expanduser("~/blood-nightly")
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -87,11 +87,17 @@ def os_lines(old, new):
 
 
 def blood_check():
-    out = sh([MAC, "check"], timeout=1800, check=False, env=MAC_ENV)[1]
+    """Build a compiler from this tree with the last good one, then check the tree with it: upstream's
+    source may use anything upstream's compiler has learned since."""
+    rc, out = sh([f"{GOOD}/blood", "build", "blood.drive.main", "-o", f"{MAC}.new"], timeout=3600, check=False, env=MAC_ENV)
+    if rc == 0:
+        os.replace(f"{MAC}.new", MAC)
+        rc, out = sh([MAC, "check"], timeout=3600, check=False, env=MAC_ENV)
     errs = [l[:400] for l in out.split("\n") if re.search(r"rejected|^error|root cause", l)]
-    return [] if "ok: check" in out and not errs else (errs or [out[-1500:]])
+    return [] if rc == 0 and not errs else (errs or [out[-1500:]])
 
 
+GOOD = f"{ROOT}/mac/good"
 MAC_ENV = {"BLOOD_DB": f"{ROOT}/mac/db", "DEVELOPER_DIR": "/Library/Developer/CommandLineTools"}
 
 
@@ -102,8 +108,9 @@ def agent(task):
     rules = open(f"{HERE}/AGENT.md").read()
     rc, out = sh(["claude", "-p", "--model", CONF["model"], "--permission-mode", "acceptEdits", "--strict-mcp-config",
                   "--setting-sources", "user", "--append-system-prompt", rules, "--tools", "Read,Edit,Write,Grep,Glob,Bash",
-                  "--allowedTools", ",".join(f"Bash(git {c}:*)" for c in ("diff", "show", "log", "grep", "status", "blame"))],
-                 timeout=3 * 3600, check=False, data=task.encode())
+                  "--allowedTools", ",".join(["Bash(blood check:*)"] + [f"Bash(git {c}:*)" for c in
+                                                       ("diff", "show", "log", "grep", "status", "blame")])],
+                 env={**MAC_ENV, "PATH": f"{ROOT}/mac:{os.environ['PATH']}"}, timeout=3 * 3600, check=False, data=task.encode())
     open(f"{LOG}/agent.log", "a").write(out + "\n=====\n")
     if rc:
         raise RuntimeError("the merge agent failed:\n" + out[-600:])
@@ -114,7 +121,41 @@ def unresolved():
     return sorted(f for f in marked if not f.endswith(".md"))
 
 
+def compiles(info):
+    """Have the agent fix whatever the compiler rejects, then commit. A merge that still fails is kept
+    on the branch `nightly-failed`."""
+    try:
+        for attempt in range(3):
+            bad = unresolved()
+            errs = [f"unresolved conflict markers: {' '.join(bad)}"] if bad else blood_check()
+            if not errs:
+                break
+            if attempt == 2:
+                raise RuntimeError("the merge does not compile:\n" + "\n".join(errs[:8]))
+            agent("`blood check` rejects the merged tree. Fix it:\n" + "\n".join(errs[:40]))
+        if git("rev-parse", "HEAD") != info["start"]:
+            raise RuntimeError("the agent committed, which it must not do")
+        commit(info)
+    except Exception:
+        commit(info)
+        git("branch", "-f", "nightly-failed", "HEAD")
+        git("reset", "-q", "--hard", info["start"])
+        raise
+
+
+def commit(info):
+    git("add", "-A")
+    if git("status", "--porcelain") or os.path.exists(f"{REPO}/.git/MERGE_HEAD"):
+        git("commit", "-qm", f"Merge upstream dev ({info['tip']}) into freebsd")
+
+
 def merge(info):
+    if "--resume" in sys.argv:
+        tip = git("merge-base", "HEAD", "upstream/dev")
+        info.update(start=git("rev-parse", "HEAD"), tip=tip[:8],
+                    commits=int(git("rev-list", "--count", "--no-merges", f"fork/freebsd..{tip}")))
+        compiles(info)
+        return True
     github("fetch", "-q", "upstream", "dev")
     github("fetch", "-q", "fork", "freebsd")
     git("merge", "--abort", check=False)
@@ -143,18 +184,7 @@ def merge(info):
     for n in range(0, len(lines), 150):
         agent("Upstream added these lines that depend on the operating system. Check that each is right for "
               "FreeBSD, and fix those that are not:\n" + "\n".join(lines[n:n + 150]))
-    for attempt in range(3):
-        bad = unresolved()
-        errs = [f"unresolved conflict markers: {' '.join(bad)}"] if bad else blood_check()
-        if not errs:
-            break
-        if attempt == 2:
-            raise RuntimeError("the merge does not compile:\n" + "\n".join(errs[:8]))
-        agent("`blood check` rejects the merged tree. Fix it:\n" + "\n".join(errs[:40]))
-    if git("rev-parse", "HEAD") != info["start"]:
-        raise RuntimeError("the agent committed, which it must not do")
-    git("add", "-A")
-    git("commit", "-qm", f"Merge upstream dev ({tip[:8]}) into freebsd")
+    compiles(info)
     return True
 
 
@@ -166,9 +196,13 @@ F=/root/w/f; rm -rf $F/db* $F/b[123] $F/rel; mkdir -p $F/h $F/t; cd /root/src-t
 E="env HOME=$F/h TMPDIR=$F/t BLOOD_CALLS=off BLOOD_OBJ_CACHE=0 BLOOD_CPU=generic BLOOD_CC=/usr/local/bin/clang21"
 b() { $E BLOOD_STD_STORE=0 BLOOD_JOBS=28 nice $1 --db $F/db$3 build blood.drive.main -o $2 > $F/log$3 2>&1 || {
 	echo "stage $3 failed"; grep -v icf= $F/log$3 | tail -12 | cut -c1-400; exit 1; }; }
-b $F/bs/*/blood $F/b1 1; b $F/b1 $F/b2 2; b $F/b2 $F/b3 3
+if (b $F/bs/*/blood $F/b1 1); then :; else
+	echo "BOOTSTRAP TOO OLD"; rm -rf $F/db1; b $F/last $F/b1 1
+fi
+b $F/b1 $F/b2 2; b $F/b2 $F/b3 3
 cmp $F/b2 $F/b3 || { echo "the compiler does not rebuild itself identically"; exit 1; }
 mkdir $F/rel; cp $F/b3 $F/rel/blood; $E $F/rel/blood build --std-store $F/rel/std-store > /dev/null 2>&1
+cp $F/b3 $F/last
 """
 
 # Everything in dirs.txt, plus packages upstream added since.
@@ -224,10 +258,10 @@ def again(host, test):
     return "passed=1 failed=0" in ssh(host, f"su -l bloodtest -c {q}", timeout=1800, check=False)
 
 
-def on_mac(test):
+def on_mac(test, tree=REPO):
     """'pass', 'fail', or 'unknown' when the test cannot run here."""
     try:
-        out = sh([MAC, "test", test, "--timeout", "600"], timeout=2400, check=False, env=MAC_ENV)[1]
+        out = sh([MAC, "test", test, "--timeout", "600"], cwd=tree, timeout=2400, check=False, env=MAC_ENV)[1]
     except subprocess.TimeoutExpired:
         return "unknown"
     m = re.search(r"passed=(\d+) failed=(\d+) skipped=\d+ refused=(\d+)", out)
@@ -241,6 +275,16 @@ def push(ref):
         github("push", "-q", "fork", ref)
 
 
+def pure_upstream():
+    """A checkout of the upstream commit we merged, without our changes."""
+    tree = f"{ROOT}/mac/upstream"
+    tip = git("merge-base", "HEAD", "upstream/dev")
+    if not os.path.isdir(tree):
+        git("worktree", "add", "-f", "--detach", tree, tip)
+    git("checkout", "-q", "--detach", tip, cwd=tree)
+    return tree
+
+
 def test_all(info):
     src = subprocess.run(["git", "archive", "--format=tar", "HEAD"], cwd=REPO, capture_output=True, check=True).stdout
     for h in HOSTS:
@@ -249,6 +293,9 @@ def test_all(info):
     rc, out = job(HOSTS[0], "build", BUILD, 3 * 3600)
     if rc:
         raise RuntimeError("the build failed:\n" + out[-1500:])
+    info["old_bootstrap"] = "BOOTSTRAP TOO OLD" in out
+    os.makedirs(GOOD, exist_ok=True)
+    shutil.copy2(MAC, f"{GOOD}/blood")
     rel = subprocess.run(["ssh", "-o", "BatchMode=yes", *KEY, HOSTS[0]["ssh"], "tar cf - -C /root/w/f/rel ."],
                          capture_output=True, check=True).stdout
     for h in HOSTS:
@@ -269,6 +316,8 @@ def test_all(info):
             flaky.append(t)
             continue
         r = on_mac(t)
+        if r == "fail" and on_mac(t, pure_upstream()) == "pass":
+            r = "pass"  # our merge broke it everywhere, so it is ours to fix
         {"fail": upstream, "pass": ours, "unknown": unsure}[r].append(t)
         open(f"{LOG}/new.txt", "a").write(f"{r}\t{t}\t{[h['name'] for h, _ in where]}\t{where[0][1]}\n")
     info.update(ours=ours, upstream=upstream, unsure=unsure, flaky=flaky, skipped=max(0, len(seen) - 40),
@@ -289,7 +338,7 @@ def report(info, error):
         out.append("Stopped: " + error[:900])
     else:
         out.append("Rebuilds itself identically. Clean suites: " + ", ".join(f"{n} {s}" for n, s in info["suites"].items()))
-        out += names("Broken on FreeBSD only", info["ours"]) + names("Could not compare with macOS", info["unsure"])
+        out += names("Ours to fix", info["ours"]) + names("Could not compare with macOS", info["unsure"])
         out += names("Broken upstream too", info["upstream"])
         if info["flaky"]:
             out.append(f"\n{len(info['flaky'])} failed once, then passed alone.")
@@ -297,6 +346,8 @@ def report(info, error):
             out.append(f"\nSuites that died on {n}: {' '.join(d)}")
         if info["skipped"]:
             out.append(f"\n{info['skipped']} more new failures were not looked at.")
+        if info.get("old_bootstrap"):
+            out.append("\nThe published bootstrap can no longer build this; a release needs a new one.")
         if info.get("pushed"):
             out.append("\nPushed to the freebsd branch. Ready to release when you are.")
     return "\n".join(out)
