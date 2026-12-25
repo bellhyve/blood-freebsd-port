@@ -2,6 +2,20 @@
 
 What each merge of upstream `dev` into the `freebsd` branch cost, newest first.
 
+## 2026-12-25: `932e591b` to `32e0c702`
+
+- **Upstream:** 1028 commits since yesterday.
+- **Conflicts:** 50, resolved by the agent, which also read 602 lines that depend on the operating
+  system. With the checks in between, that took about an hour.
+- **Fixed by hand afterwards:** upstream stopped caching C files with inline assembly it cannot vouch
+  for, and FreeBSD's `<stdlib.h>` has a `.symver` line, so every C file including it was recompiled
+  on each build. Blood also now runs the real `clang`, not the `clangNN` wrapper script.
+- **Known difference:** with stdout closed and no `/dev/null`, writing to stdout raises `SIGPIPE`
+  instead of failing with `EBADF`, because FreeBSD's pipes work in both directions.
+- **Suites:** 136 of 148 clean on 14.5 and 15.1. No repeatable failure is new to FreeBSD.
+- **Bootstrap:** the published `0.0.22.20261224` can no longer build this; yesterday's build can.
+  The result rebuilds itself identically.
+
 ## 2026-12-24: `79237dc2` to `932e591b`
 
 - **Upstream:** 718 commits, 2552 files, one day of work.
