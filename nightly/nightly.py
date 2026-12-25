@@ -113,7 +113,7 @@ def agent(task):
                  env={**MAC_ENV, "PATH": f"{ROOT}/mac:{os.environ['PATH']}"}, timeout=3 * 3600, check=False, data=task.encode())
     open(f"{LOG}/agent.log", "a").write(out + "\n=====\n")
     if rc:
-        raise RuntimeError("the merge agent failed:\n" + out[-600:])
+        raise RuntimeError(f"the merge agent failed (exit {rc}):\n" + (out[-600:].strip() or "it printed nothing"))
 
 
 def unresolved():
@@ -334,7 +334,7 @@ def report(info, error):
         return "Blood nightly: nothing new upstream."
     out = [("❌" if error else "⚠️" if bad or info.get("unsure") else "✅") + " Blood nightly"]
     if info.get("commits"):
-        out.append(f"Merged {info['commits']} upstream commits to {info['tip']}, {info.get('conflicts', 0)} conflicts.")
+        out.append(f"{'Tried to merge' if error else 'Merged'} {info['commits']} upstream commits to {info['tip']}, {info.get('conflicts', 0)} conflicts.")
     if error:
         out.append("Stopped: " + error[:900])
     else:
