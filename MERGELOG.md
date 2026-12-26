@@ -2,6 +2,18 @@
 
 What each merge of upstream `dev` into the `freebsd` branch cost, newest first.
 
+## 2026-12-26: `32e0c702` to `6a02c234`
+
+- **Upstream:** 910 commits since yesterday.
+- **Conflicts:** 16, resolved by the agent, which also read 253 lines that depend on the operating
+  system.
+- **Fixed by hand afterwards:** upstream's `std.sys.shell_command` now runs `/bin/sh -c -- script`, and
+  FreeBSD's `sh` runs the `--` as the command, so every shell command failed with 127. The `--` is
+  left out on FreeBSD. The `SigpipeGuard` test had been doing nothing on FreeBSD and now runs.
+- **Suites:** 136 of 148 clean on 14.5 and 15.1. No repeatable failure is new to FreeBSD.
+- **Bootstrap:** the published `0.0.22.20261224` still can't build this. The result rebuilds itself
+  identically.
+
 ## 2026-12-25: `932e591b` to `32e0c702`
 
 - **Upstream:** 1028 commits since yesterday.
