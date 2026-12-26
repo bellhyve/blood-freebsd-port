@@ -45,9 +45,9 @@ crash with an illegal instruction on older CPUs. Set `BLOOD_CPU=generic` to buil
 
 ## How it bootstraps
 
-The Blood compiler is written in Blood. If `blood` is already installed, the port builds the new
-compiler with it. Otherwise it downloads a bootstrap compiler, built on FreeBSD 14.5 so that it runs
-on every supported release. `make BLOOD_BOOTSTRAP=yes` always uses the bootstrap.
+The Blood compiler is written in Blood. If a recent enough `blood` is already installed, the port
+builds the new compiler with it. Otherwise it uses a bootstrap compiler, built on FreeBSD 14.5 so
+that it runs on every supported release. `make BLOOD_BOOTSTRAP=yes` always uses the bootstrap.
 
 ## Updating
 

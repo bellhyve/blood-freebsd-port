@@ -1,6 +1,6 @@
 PORTNAME=	blood
 DISTVERSIONPREFIX=	freebsd-
-DISTVERSION=	0.0.22.20261224
+DISTVERSION=	0.0.23.20261226
 CATEGORIES=	lang
 MASTER_SITES=	https://github.com/bellhyve/blood/releases/download/freebsd-${_BOOTSTRAP_VERSION}/:bootstrap
 DISTFILES=	${_BOOTSTRAP_NAME}.tar.xz:bootstrap
@@ -22,10 +22,10 @@ USES=		llvm:21,build,run,noexport tar:xz
 USE_GITHUB=	yes
 GH_ACCOUNT=	bellhyve
 
-# The compiler is written in Blood. An installed lang/blood builds it if there
-# is one; otherwise the bootstrap compiler does. BLOOD_BOOTSTRAP=yes always
-# uses the bootstrap.
-_BOOTSTRAP_VERSION=	0.0.22.20261224
+# The compiler is written in Blood. An installed lang/blood builds it if it is
+# at least as new as the bootstrap compiler; otherwise the bootstrap does.
+# BLOOD_BOOTSTRAP=yes always uses the bootstrap.
+_BOOTSTRAP_VERSION=	0.0.23.20261226
 _BOOTSTRAP_NAME=	blood-bootstrap-${_BOOTSTRAP_VERSION}-freebsd14-${ARCH}
 _BOOTSTRAP_DIR=		${WRKDIR}/${_BOOTSTRAP_NAME}
 
@@ -48,6 +48,10 @@ IGNORE=		needs inotify(2), which first appeared in FreeBSD 14.5
 .endif
 
 .if exists(${LOCALBASE}/bin/blood) && !defined(BLOOD_BOOTSTRAP)
+_BLOOD_AGE!=	${PKG_BIN} version -t "$$(${PKG_BIN} query %v ${PORTNAME})" ${_BOOTSTRAP_VERSION} || true
+.endif
+
+.if defined(_BLOOD_AGE) && (${_BLOOD_AGE} == "=" || ${_BLOOD_AGE} == ">")
 _BLOOD_SEED=	${LOCALBASE}/bin/blood
 .else
 _BLOOD_SEED=	${_BOOTSTRAP_DIR}/blood
