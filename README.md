@@ -53,8 +53,9 @@ that it runs on every supported release. `make BLOOD_BOOTSTRAP=yes` always uses 
 
 1. Tag the fork `freebsd-<upstream version>.<yyyymmdd>` and set `DISTVERSION` to match in both ports.
 2. Run `make makesum`, build, and install each port.
-3. Make a new bootstrap only when the current one can't build the new source. On the oldest
-   supported FreeBSD, set `_BOOTSTRAP_VERSION` to `DISTVERSION`, run `make bootstrap-tarball`,
-   attach the file to the fork's release for that tag, and run `make makesum` again.
+3. Make a new bootstrap, since upstream's source often needs a compiler newer than the last release.
+   On the oldest supported FreeBSD, set `_BOOTSTRAP_VERSION` to `DISTVERSION`, run
+   `make bootstrap-tarball`, attach the file to the fork's release for that tag, and run
+   `make makesum` again. The nightly job's compiler for the same commit is the same thing.
 
 Every merge from upstream is recorded in [MERGELOG.md](MERGELOG.md).

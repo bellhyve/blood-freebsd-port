@@ -5,7 +5,9 @@ Runs from ~/blood-nightly. A merge that builds is pushed to the branch `nightly`
 fails on FreeBSD alone also moves `freebsd` forward. It never forces `freebsd`, tags or publishes.
 usage: nightly.py [--no-merge] [--no-agent] [--resume]   (--resume: the merge is already committed on HEAD)
 """
-import concurrent.futures as cf, json, os, re, shlex, shutil, subprocess, sys, time
+import concurrent.futures as cf, json, os, re, shlex, shutil, subprocess, sys, tempfile, time
+
+from spelling import settle_file
 
 ROOT = os.path.expanduser("~/blood-nightly")
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -29,6 +31,10 @@ def sh(cmd, cwd=REPO, timeout=600, check=True, env=None, data=None):
     if check and p.returncode:
         raise RuntimeError(f"{' '.join(map(str, cmd))[:160]}: exit {p.returncode}\n{out[-2000:]}")
     return p.returncode, out
+
+
+def sh_bytes(cmd, env=None):
+    return subprocess.run(cmd, cwd=REPO, capture_output=True, check=True, env={**os.environ, **(env or {})}).stdout
 
 
 def git(*a, **k):
@@ -174,11 +180,14 @@ def merge(info):
         return False
     sh(["git", "merge", "--no-commit", "--no-ff", "upstream/dev"], check=False)
     conflicts = git("diff", "--name-only", "--diff-filter=U").split()
-    for f in conflicts:
-        if f in unresolved():
+    settled = 0
+    for f in unresolved():
+        if f in conflicts:
             sh(["git", "checkout", "-q", "--conflict=diff3", "--", f], check=False)
+            settled += settle_file(f"{REPO}/{f}")[0]
     info["conflicts"], lines = len(conflicts), os_lines(base, tip)
-    say(f"{info['commits']} commits, {len(conflicts)} conflicts, {len(lines)} new OS-dependent lines")
+    say(f"{info['commits']} commits, {len(conflicts)} files in conflict, {settled} spots settled by rule in them, "
+        f"{len(lines)} new OS-dependent lines")
     if unresolved():
         agent("Resolve the merge conflicts in these files:\n" + "\n".join(unresolved()))
     for n in range(0, len(lines), 150):
@@ -190,19 +199,29 @@ def merge(info):
 
 # --- building and testing --------------------------------------------------------------------
 
+def starter(host):
+    """Build the first FreeBSD compiler: LLVM IR from this Mac's compiler, turned into a program by clang
+    there. So the source never has to be old enough for a published bootstrap."""
+    with tempfile.TemporaryDirectory() as d:
+        sh([MAC, "build", "blood.drive.main", "--emit-ir", "--target", "x86_64-unknown-freebsd", "-o", f"{d}/ir"],
+           timeout=3600, env={**MAC_ENV, "BLOOD_CPU": "generic"})
+        tar = sh_bytes(["tar", "-czf", "-", "-C", d, "ir"], {"COPYFILE_DISABLE": "1"})
+        ssh(host, "rm -rf /root/w/f/ir; mkdir -p /root/w/f; tar xzf - -C /root/w/f 2> /dev/null; test -f /root/w/f/ir/bootstrap.sh",
+            timeout=1800, data=tar)
+
+
 BUILD = r"""
 set -e
-F=/root/w/f; rm -rf $F/db* $F/b[123] $F/rel; mkdir -p $F/h $F/t; cd /root/src-t
+F=/root/w/f; rm -rf $F/db* $F/b[123] $F/rel; mkdir -p $F/h $F/t
+(cd $F/ir; CC=/usr/local/bin/clang21 JOBS=28 nice sh bootstrap.sh > $F/log1 2>&1) || {
+	echo "the starter did not build"; grep -v icf= $F/log1 | tail -12 | cut -c1-400; exit 1; }
+mv $F/ir/blood0 $F/b1; rm -rf $F/ir; cd /root/src-t
 E="env HOME=$F/h TMPDIR=$F/t BLOOD_CALLS=off BLOOD_OBJ_CACHE=0 BLOOD_CPU=generic BLOOD_CC=/usr/local/bin/clang21"
 b() { $E BLOOD_STD_STORE=0 BLOOD_JOBS=28 nice $1 --db $F/db$3 build blood.drive.main -o $2 > $F/log$3 2>&1 || {
 	echo "stage $3 failed"; grep -v icf= $F/log$3 | tail -12 | cut -c1-400; exit 1; }; }
-if (b $F/bs/*/blood $F/b1 1); then :; else
-	echo "BOOTSTRAP TOO OLD"; rm -rf $F/db1; b $F/last $F/b1 1
-fi
 b $F/b1 $F/b2 2; b $F/b2 $F/b3 3
 cmp $F/b2 $F/b3 || { echo "the compiler does not rebuild itself identically"; exit 1; }
 mkdir $F/rel; cp $F/b3 $F/rel/blood; $E $F/rel/blood build --std-store $F/rel/std-store > /dev/null 2>&1
-cp $F/b3 $F/last
 """
 
 # Everything in dirs.txt, plus packages upstream added since.
@@ -286,18 +305,17 @@ def pure_upstream():
 
 
 def test_all(info):
-    src = subprocess.run(["git", "archive", "--format=tar", "HEAD"], cwd=REPO, capture_output=True, check=True).stdout
+    src = sh_bytes(["git", "archive", "--format=tar", "HEAD"])
     for h in HOSTS:
         ssh(h, "rm -rf /root/src-t; mkdir /root/src-t; tar xf - -C /root/src-t", data=src)
-    say("building the compiler from the bootstrap")
+    say("building the compiler from a fresh starter")
+    starter(HOSTS[0])
     rc, out = job(HOSTS[0], "build", BUILD, 3 * 3600)
     if rc:
         raise RuntimeError("the build failed:\n" + out[-1500:])
-    info["old_bootstrap"] = "BOOTSTRAP TOO OLD" in out
     os.makedirs(GOOD, exist_ok=True)
     shutil.copy2(MAC, f"{GOOD}/blood")
-    rel = subprocess.run(["ssh", "-o", "BatchMode=yes", *KEY, HOSTS[0]["ssh"], "tar cf - -C /root/w/f/rel ."],
-                         capture_output=True, check=True).stdout
+    rel = sh_bytes(["ssh", "-o", "BatchMode=yes", *KEY, HOSTS[0]["ssh"], "tar cf - -C /root/w/f/rel ."])
     for h in HOSTS:
         ssh(h, "rm -rf /root/rel2; mkdir /root/rel2; tar xpf - -C /root/rel2; /root/rel2/blood --version", data=rel)
     push("+HEAD:refs/heads/nightly")
@@ -347,8 +365,6 @@ def report(info, error):
             out.append(f"\nSuites that died on {n}: {' '.join(d)}")
         if info["skipped"]:
             out.append(f"\n{info['skipped']} more new failures were not looked at.")
-        if info.get("old_bootstrap"):
-            out.append("\nThe published bootstrap can no longer build this; a release needs a new one.")
         if info.get("pushed"):
             out.append("\nPushed to the freebsd branch. Ready to release when you are.")
     return "\n".join(out)
