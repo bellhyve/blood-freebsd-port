@@ -33,6 +33,8 @@ work, and finish with a short plain summary of what you changed and anything you
 - `std.os.linux() || std.os.target() is .MacOs` usually means "any Unix" and needs `.FreeBsd`.
 - Everything goes through libc. There are no raw system calls, io_uring, epoll, /proc, or
   Linux-only flags. Polling uses kqueue and shares the macOS code (`kqueue_*` names).
+- FreeBSD's `/bin/sh -c -- script` runs `--` as the command and fails with 127; there the script must
+  follow `-c` directly, even if it starts with a dash.
 - FreeBSD's LLVM packages are named without a dash: `clang21`, `ld.lld21`, `/usr/local/llvm21/bin`.
 - Constants, struct layouts and errno values often differ from macOS even when the calls match.
   Check them against the existing FreeBSD arms in `std/sys` and `std/os`; never copy macOS's.
