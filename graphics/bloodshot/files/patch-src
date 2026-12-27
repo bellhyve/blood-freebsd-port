@@ -1,36 +1,23 @@
-From aa4ee82d27def48526a136d451aa337ed6d29cc6 Mon Sep 17 00:00:00 2001
-From: "Daniel J. Bell" <daniel@belltower.it>
-Date: Sat, 26 Dec 2026 20:55:16 -0500
-Subject: [PATCH] Build and run on FreeBSD
-
----
- src/freebsd/spawn_stack.c               | 32 ++++++++++++++++++
- src/host/capture/capture_png.blood      |  2 +-
- src/host/capture/render_loop.blood      |  2 +-
- src/host/encode/encode_ffmpeg.blood     |  2 +-
- src/host/encode/encoder.blood           |  4 +--
- src/host/tests/encode_tests.blood       |  4 +--
- src/linux/linear.c                      |  7 ++++
- src/linux/rows.c                        |  4 +--
- src/linux/trace/fire/clock.c            |  4 +--
- src/package.blood                       | 43 +++++++++++++++++++++++++
- src/project/cli/cli_render.blood        |  2 +-
- src/project/doc/verify_package.blood    |  1 +
- src/project/host/project_player.blood   |  2 +-
- src/project/media/plate_wire.blood      |  1 +
- src/project/render/preview_cli.blood    |  2 +-
- src/project/render/preview_render.blood |  2 +-
- src/project/text/font_list.blood        |  4 +--
- src/stage/text/type_style_tests.blood   |  4 +--
- src/verify/scene/scene3d_material.blood |  4 +--
- 19 files changed, 105 insertions(+), 21 deletions(-)
- create mode 100644 src/freebsd/spawn_stack.c
-
-diff --git a/src/freebsd/spawn_stack.c b/src/freebsd/spawn_stack.c
+diff --git src/cli/bloodshot_install.blood src/cli/bloodshot_install.blood
+index 91ca200..c2e66af 100644
+--- src/cli/bloodshot_install.blood
++++ src/cli/bloodshot_install.blood
+@@ -334,6 +334,10 @@ priv fn fetch_manifest(tmp_path: str) -> Option<ReleaseManifest> needs { std.sys
+ }
+ 
+ priv fn run_update(check_only: bool) -> u8 needs { std.sys.Process, std.sys.Fs, std.sys.Env, std.sys.Stdio, std.os.Libc } {
++    if std.os.target_os() == 4u8 {
++        std.sys.Stdio.eprintln("bloodshot update: on FreeBSD, update with pkg upgrade bloodshot")
++        return 1u8
++    }
+     let .Some(manifest_dir) = make_temp_dir(temp_base_dir(), "bloodshot-update") else {
+         std.sys.Stdio.eprintln("bloodshot update: failed to create temporary directory")
+         return 1u8
+diff --git src/freebsd/spawn_stack.c src/freebsd/spawn_stack.c
 new file mode 100644
 index 0000000..ce1e8d9
 --- /dev/null
-+++ b/src/freebsd/spawn_stack.c
++++ src/freebsd/spawn_stack.c
 @@ -0,0 +1,32 @@
 +// Before FreeBSD 15.2, libc runs a posix_spawn child on a 4 KiB heap block. Resolving a symbol
 +// there takes stack for every loaded library, so with this many it writes past the block and
@@ -64,10 +51,10 @@ index 0000000..ce1e8d9
 +  errno = saved;
 +  return pid;
 +}
-diff --git a/src/host/capture/capture_png.blood b/src/host/capture/capture_png.blood
+diff --git src/host/capture/capture_png.blood src/host/capture/capture_png.blood
 index dec84ac..c260376 100644
---- a/src/host/capture/capture_png.blood
-+++ b/src/host/capture/capture_png.blood
+--- src/host/capture/capture_png.blood
++++ src/host/capture/capture_png.blood
 @@ -47,7 +47,7 @@ priv fn write_bgra_png(spec: CanvasSpec, bgra: [u8], out_path: str) needs { std.
  // Linux and Windows headless windows clear to an opaque backing tint. Punch out
  // the full image rect first, including for the preview alpha calibration ramp.
@@ -77,10 +64,10 @@ index dec84ac..c260376 100644
          sh.core.fb.quads.push(ui.engine.quad(ui.Rect.new(0.0, 0.0, w, h), ui.Rect.zero(), ui.engine.QUAD_VIBRANCY,
              0u32, 0.0, 0.0, ui.Color.clear(), ui.Color.clear(), 0.0, 0.0, 0.0, 1.0))
      }
-diff --git a/src/host/capture/render_loop.blood b/src/host/capture/render_loop.blood
+diff --git src/host/capture/render_loop.blood src/host/capture/render_loop.blood
 index 0536969..1e1db9f 100644
---- a/src/host/capture/render_loop.blood
-+++ b/src/host/capture/render_loop.blood
+--- src/host/capture/render_loop.blood
++++ src/host/capture/render_loop.blood
 @@ -374,7 +374,7 @@ pub fn RenderSession.open<Rig: Painter>(
      let clip_dur_ns = frame_to_ns(count, spec.fps)
      // Linux and Windows pipe BGRA. Resolve alpha before hashing so the receipt
@@ -90,10 +77,10 @@ index 0536969..1e1db9f 100644
          && (options.format is Format.MovProRes4444 | Format.WebmVp9)
      let open_opts = RenderOptions { video_dur_ns: clip_dur_ns, straight_input: straight, ..options }
      let enc = try { Encoder.open(out_path, spec, audio_sl, open_opts)? } catch {
-diff --git a/src/host/encode/encode_ffmpeg.blood b/src/host/encode/encode_ffmpeg.blood
+diff --git src/host/encode/encode_ffmpeg.blood src/host/encode/encode_ffmpeg.blood
 index 19f36ca..7b59eab 100644
---- a/src/host/encode/encode_ffmpeg.blood
-+++ b/src/host/encode/encode_ffmpeg.blood
+--- src/host/encode/encode_ffmpeg.blood
++++ src/host/encode/encode_ffmpeg.blood
 @@ -153,7 +153,7 @@ priv fn build_ffmpeg_cmd_for(
      let bt709_tags = "setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709"
      // Linux and Windows targets store associated linear RGB with the sRGB transfer.
@@ -103,10 +90,10 @@ index 19f36ca..7b59eab 100644
          "format=gbrap16le,zscale=transferin=iec61966-2-1:transfer=linear,unpremultiply=inplace=1,zscale=transferin=linear:transfer=iec61966-2-1,format=gbrap16le,scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int"
      } else {
          "unpremultiply=inplace=1,scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int"
-diff --git a/src/host/encode/encoder.blood b/src/host/encode/encoder.blood
+diff --git src/host/encode/encoder.blood src/host/encode/encoder.blood
 index 29d2cf8..d19e113 100644
---- a/src/host/encode/encoder.blood
-+++ b/src/host/encode/encoder.blood
+--- src/host/encode/encoder.blood
++++ src/host/encode/encoder.blood
 @@ -235,7 +235,7 @@ pub fn Encoder.open(
      }
  
@@ -125,32 +112,10 @@ index 29d2cf8..d19e113 100644
          fail err(ErrorKind.Encode, "vaapi requires opaque H.264 or HEVC on Linux")
      }
      options.validate_video_bitrate()?
-diff --git a/src/host/tests/encode_tests.blood b/src/host/tests/encode_tests.blood
-index 323ae7d..28797f0 100644
---- a/src/host/tests/encode_tests.blood
-+++ b/src/host/tests/encode_tests.blood
-@@ -86,7 +86,7 @@ test "bloodshot.time-encode-blur: ffmpeg args drop -shortest, tag bt709+colr, mi
-     assert args_has_pair(hv, "-movflags", "+faststart+write_colr")
-     // Transparent WebM unpremultiplies Metal premultiplied BGRA before straight-alpha yuva420p encode.
-     let webm_cmd = build_ffmpeg_cmd("out.webm", spec, [], RenderOptions { format: Format.WebmVp9, transparent: true })
--    let alpha_filter = if std.os.target_os() == 0u8 || std.os.target_os() == 2u8 {
-+    let alpha_filter = if std.os.target_os() != 1u8 {
-         let f: str = "format=gbrap16le,zscale=transferin=iec61966-2-1:transfer=linear,unpremultiply=inplace=1,"
-         f.push("zscale=transferin=linear:transfer=iec61966-2-1,format=gbrap16le,")
-         f.push("scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int")
-@@ -434,7 +434,7 @@ test "bloodshot.encode: Backend.Nvenc rejects invalid formats and MediaFoundatio
-         } catch {
-             Error { detail, .. } => detail.contains("nvenc requires opaque H.264 or HEVC on Linux or Windows")
-         }
--        if std.os.target_os() == 0u8 {
-+        if std.os.target_os() == 0u8 || std.os.target_os() == 4u8 {
-             let mf_linux = RenderOptions { format: Format.Mp4H264, backend: Backend.MediaFoundation, ..RenderOptions {} }
-             assert try {
-                 let enc = Encoder.open("target/mf_bad_linux.mp4", spec, none.view_of(), mf_linux)?
-diff --git a/src/linux/linear.c b/src/linux/linear.c
+diff --git src/linux/linear.c src/linux/linear.c
 index 53d35e3..2a5877e 100644
---- a/src/linux/linear.c
-+++ b/src/linux/linear.c
+--- src/linux/linear.c
++++ src/linux/linear.c
 @@ -561,8 +561,15 @@ static uint64_t emit_common(uint64_t id, uint8_t *sha_hex, uint64_t sha_len) {
    if (sc.dir >= 0) {
      if (!bs_same_stage(sc.dir, sc.output))
@@ -167,10 +132,10 @@ index 53d35e3..2a5877e 100644
      path = name;
    }
  #endif
-diff --git a/src/linux/rows.c b/src/linux/rows.c
+diff --git src/linux/rows.c src/linux/rows.c
 index 14eac65..9e7d82a 100644
---- a/src/linux/rows.c
-+++ b/src/linux/rows.c
+--- src/linux/rows.c
++++ src/linux/rows.c
 @@ -1,7 +1,7 @@
  // Persistent worker team with chunked work stealing over independent rows.
  // The calling thread joins the job; concurrent/re-entrant callers fall back
@@ -189,10 +154,10 @@ index 14eac65..9e7d82a 100644
    cpu_set_t set;
    CPU_ZERO(&set);
    if (sched_getaffinity(0, sizeof set, &set) == 0) detected = CPU_COUNT(&set);
-diff --git a/src/linux/trace/fire/clock.c b/src/linux/trace/fire/clock.c
+diff --git src/linux/trace/fire/clock.c src/linux/trace/fire/clock.c
 index e2f70f4..3fabb49 100644
---- a/src/linux/trace/fire/clock.c
-+++ b/src/linux/trace/fire/clock.c
+--- src/linux/trace/fire/clock.c
++++ src/linux/trace/fire/clock.c
 @@ -1,6 +1,6 @@
  // Keep a worker team only for the duration of the solve. Each phase ends
  // at a barrier, even for the idle slices. Workers never drive a film clock.
@@ -210,10 +175,10 @@ index e2f70f4..3fabb49 100644
    cpu_set_t set;
    CPU_ZERO(&set);
    if (sched_getaffinity(0,sizeof set,&set)==0) detected=CPU_COUNT(&set);
-diff --git a/src/package.blood b/src/package.blood
+diff --git src/package.blood src/package.blood
 index e8be2f6..6bd2de3 100644
---- a/src/package.blood
-+++ b/src/package.blood
+--- src/package.blood
++++ src/package.blood
 @@ -58,6 +58,49 @@ Package {
              libs: ["GLU", "fribidi", "exif", "cairo", "swscale", "avformat", "avcodec", "avutil", "z", "png", "harfbuzz", "fontconfig", "freetype", "wgpu_native", "m"]
              ld_flags: ["-L/usr/local/lib", "-Wl,-rpath,/usr/local/lib"]
@@ -264,10 +229,10 @@ index e8be2f6..6bd2de3 100644
          // Windows keeps the Linux host's shape: the CPU reference passes (canvas, layer, stamps,
          // unsupported, the trackers) are shared C, while the three modules whose Linux body is a
          // foreign library take a native DirectWrite/WIC implementation instead:
-diff --git a/src/project/cli/cli_render.blood b/src/project/cli/cli_render.blood
+diff --git src/project/cli/cli_render.blood src/project/cli/cli_render.blood
 index 2611ffa..82ed7ab 100644
---- a/src/project/cli/cli_render.blood
-+++ b/src/project/cli/cli_render.blood
+--- src/project/cli/cli_render.blood
++++ src/project/cli/cli_render.blood
 @@ -79,7 +79,7 @@ priv fn proj_dispatch_render(args: [str]) -> str
      } else {
          engine_arg.clone()
@@ -277,10 +242,10 @@ index 2611ffa..82ed7ab 100644
      if proj_cr_mf_codec(codec_given) {
          proj_require(std.os.windows() && (engine_arg == "auto" || engine_arg == "metal"),
              "codec", "use the native Windows engine")?
-diff --git a/src/project/doc/verify_package.blood b/src/project/doc/verify_package.blood
+diff --git src/project/doc/verify_package.blood src/project/doc/verify_package.blood
 index 97fd522..47f0440 100644
---- a/src/project/doc/verify_package.blood
-+++ b/src/project/doc/verify_package.blood
+--- src/project/doc/verify_package.blood
++++ src/project/doc/verify_package.blood
 @@ -34,6 +34,7 @@ priv fn proj_vpk_errno_message(code: i32) -> str {
  priv fn proj_vpk_kind_errno(kind: std.sys.IoKind) -> i32 {
      match kind {
@@ -289,10 +254,10 @@ index 97fd522..47f0440 100644
          std.sys.IoKind.Denied => std.os.EACCES,
          std.sys.IoKind.Exists => std.os.EEXIST,
          std.sys.IoKind.NotDir => std.os.ENOTDIR,
-diff --git a/src/project/host/project_player.blood b/src/project/host/project_player.blood
+diff --git src/project/host/project_player.blood src/project/host/project_player.blood
 index ce215e6..8799594 100644
---- a/src/project/host/project_player.blood
-+++ b/src/project/host/project_player.blood
+--- src/project/host/project_player.blood
++++ src/project/host/project_player.blood
 @@ -572,7 +572,7 @@ priv fn play_project(p: ProjectManifest, out: str)
              prepare_comps(mut session.children, p.start)?
              let t_ns = frame_to_ns(p.start, spec.fps)
@@ -302,10 +267,10 @@ index ce215e6..8799594 100644
                  let full = CropSpec { x: 0, y: 0, w: p.width.to_u64(), h: p.height.to_u64(), t_ns }
                  render_crop(scene, spec, full, 1, out, blur)?
              } else { render_still(scene, spec, t_ns, out)? }
-diff --git a/src/project/media/plate_wire.blood b/src/project/media/plate_wire.blood
+diff --git src/project/media/plate_wire.blood src/project/media/plate_wire.blood
 index de0d324..484ae71 100644
---- a/src/project/media/plate_wire.blood
-+++ b/src/project/media/plate_wire.blood
+--- src/project/media/plate_wire.blood
++++ src/project/media/plate_wire.blood
 @@ -93,6 +93,7 @@ priv fn proj_bw_record_problem(session: str, path: str, detail: str) -> ProjBwEr
  priv fn proj_bw_kind_errno(kind: std.sys.IoKind) -> i32 {
      match kind {
@@ -314,10 +279,10 @@ index de0d324..484ae71 100644
          std.sys.IoKind.Denied => std.os.EACCES,
          std.sys.IoKind.Exists => std.os.EEXIST,
          std.sys.IoKind.NotDir => std.os.ENOTDIR,
-diff --git a/src/project/render/preview_cli.blood b/src/project/render/preview_cli.blood
+diff --git src/project/render/preview_cli.blood src/project/render/preview_cli.blood
 index 2a9992f..3d50ffc 100644
---- a/src/project/render/preview_cli.blood
-+++ b/src/project/render/preview_cli.blood
+--- src/project/render/preview_cli.blood
++++ src/project/render/preview_cli.blood
 @@ -40,7 +40,7 @@ priv fn proj_pv_cli_int(raw: str, flag: str) -> i64 fails { ProjError } {
  priv fn proj_pv_opt_copy(v: Option<str>) -> Option<str> {
      match v { .Some(s) => .Some(s.clone()), .None => .None }
@@ -327,10 +292,10 @@ index 2a9992f..3d50ffc 100644
  priv fn proj_pv_native_engine() -> str { if proj_pv_is_linux() { "vulkan" } else { "metal" } }
  priv fn proj_pv_engine_player_ok(raw: str) -> bool {
      if proj_pv_is_linux() { raw == "vulkan" || raw == "metal" || raw == "linear" }
-diff --git a/src/project/render/preview_render.blood b/src/project/render/preview_render.blood
+diff --git src/project/render/preview_render.blood src/project/render/preview_render.blood
 index 81af716..25877b1 100644
---- a/src/project/render/preview_render.blood
-+++ b/src/project/render/preview_render.blood
+--- src/project/render/preview_render.blood
++++ src/project/render/preview_render.blood
 @@ -76,7 +76,7 @@ priv fn proj_pv_render(mut player: ProjPlayer, doc: PJson, media: [ProjMediaMeta
          let longest = if sw > sh { sw } else { sh }
          let dw = proj_pv_round_scaled(sw, player.max_edge, longest)
@@ -340,10 +305,10 @@ index 81af716..25877b1 100644
              proj_pv_seek(mut player, doc, media, children, pins, rev, frame, dw, dh, crop, .None)?
              let args: Vec<str> = ["-nostdin", "-v", "error", "-f", "rawvideo", "-pix_fmt", "bgra",
                  "-s", "${dw}x${dh}", "-i", player.raw.clone(), "-frames:v", "1", "-q:v", "2", out_path.clone()]
-diff --git a/src/project/text/font_list.blood b/src/project/text/font_list.blood
+diff --git src/project/text/font_list.blood src/project/text/font_list.blood
 index c13ae11..ff0f7ba 100644
---- a/src/project/text/font_list.blood
-+++ b/src/project/text/font_list.blood
+--- src/project/text/font_list.blood
++++ src/project/text/font_list.blood
 @@ -208,7 +208,7 @@ priv fn proj_fl_installed(name: str) -> str needs { std.sys.Fs, std.sys.Process,
      if os == 2u8 {
          fail proj_fl_err("Windows requires a standalone .ttf or .otf path, not a PostScript name")
@@ -362,32 +327,10 @@ index c13ae11..ff0f7ba 100644
          let ps = proj_fl_embedded(d[tables.name_off..tables.name_off + tables.name_len])?
          return (ps, digest)
      }
-diff --git a/src/stage/text/type_style_tests.blood b/src/stage/text/type_style_tests.blood
-index 394c5e6..d1d3c73 100644
---- a/src/stage/text/type_style_tests.blood
-+++ b/src/stage/text/type_style_tests.blood
-@@ -211,7 +211,7 @@ test "bloodshot.type: a FaceTable sets a registered font at CoreText's own advan
-     provide { TextHost } {
-         assert register_font_file("assets/fonts/anton.ttf", 201u8)
-         assert register_font_file("assets/fonts/openmono-kinky-400.ttf", 202u8)
--        let font = if std.os.target_os() == 0u8 { "target/linux-face-test.ttf" }
-+        let font = if std.os.target_os() == 0u8 || std.os.target_os() == 4u8 { "target/linux-face-test.ttf" }
-             else if std.os.target_os() == 2u8 { "target/windows-face-test.ttf" }
-             else { "/System/Library/Fonts/Helvetica.ttc" }
-         assert register_font_file(font, 203u8)
-@@ -395,7 +395,7 @@ test "bloodshot.type: tracked runs keep grapheme clusters intact and index exact
- 
- test "bloodshot.type: FaceTable.offsets_into is bit-exact on 256-char kerned text and zero-alloc when warmed" {
-     provide { TextHost } {
--        let font = if std.os.target_os() == 0u8 { "target/linux-face-test.ttf" }
-+        let font = if std.os.target_os() == 0u8 || std.os.target_os() == 4u8 { "target/linux-face-test.ttf" }
-             else if std.os.target_os() == 2u8 { "target/windows-face-test.ttf" }
-             else { "/System/Library/Fonts/Helvetica.ttc" }
-         assert register_font_file(font, 206u8)
-diff --git a/src/verify/scene/scene3d_material.blood b/src/verify/scene/scene3d_material.blood
+diff --git src/verify/scene/scene3d_material.blood src/verify/scene/scene3d_material.blood
 index fe390bf..933e3ab 100644
---- a/src/verify/scene/scene3d_material.blood
-+++ b/src/verify/scene/scene3d_material.blood
+--- src/verify/scene/scene3d_material.blood
++++ src/verify/scene/scene3d_material.blood
 @@ -348,11 +348,11 @@ priv fn scene3d_metal_only_bits(scene: Scene3D) -> u32 {
  }
  
@@ -402,6 +345,3 @@ index fe390bf..933e3ab 100644
      if (bits & SKIP_SPHERE_CLOUD) != 0u32 {
          out.push("$platform: SphereCloud3D is skipped (requires MetalRT on macOS)")
      }
--- 
-2.54.0 (Apple Git-157)
-

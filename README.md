@@ -6,6 +6,8 @@ Ports of [Blood](https://blood-lang.org), built from the FreeBSD branch at
 - `lang/blood`: the compiler
 - `sysutils/blood-tools`: `bgrep`, `bfd`, `bdu`, `bjq`, `bawk` and other tools written in Blood,
   which need neither the compiler nor LLVM
+- `graphics/bloodshot` (experimental, FreeBSD 15 only for now): [Bloodshot](https://github.com/anomalyco/bloodshot),
+  the code-first film studio
 
 They are maintained outside the upstream project, so please report FreeBSD problems to that fork.
 

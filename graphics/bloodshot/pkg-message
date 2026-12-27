@@ -1,0 +1,21 @@
+[
+{ type: install
+  message: <<EOM
+Bloodshot on FreeBSD is experimental. Rendering needs a Vulkan driver;
+without a supported GPU, install graphics/mesa-dri to render on the CPU.
+
+Try it:
+
+	bloodshot demo copper_relay --render relay.mp4
+
+These need the zscale filter, which FreeBSD's ffmpeg package leaves out:
+video with transparency (ProRes 4444, WebM), 10-bit HEVC and AV1.
+
+The project editor's vulkan engine needs a Bloodshot source checkout;
+its default engine works.
+
+Not tested yet: GPUs, hardware encoding and the viewer window. Some
+ray-traced glass may look wrong.
+EOM
+}
+]

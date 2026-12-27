@@ -1,5 +1,5 @@
---- a/pkg/ui/package.blood
-+++ b/pkg/ui/package.blood
+--- pkg/ui/package.blood
++++ pkg/ui/package.blood
 @@ -45,6 +45,24 @@
              ]
              ld_flags: ["-L/usr/local/lib", "-Wl,-rpath,/usr/local/lib"]
@@ -25,8 +25,8 @@
          // Zero-external-DLL Windows native desktop shell: owned D3D12 + DirectWrite + Win32/DComp + UIA.
          windows: Link {
              c_sources: ["linux/wayland_stubs.c", "win/d3d12_win.c", "win/text_win.c", "win/shell_win.c", "win/uia_win.c"]
---- a/pkg/ui/linux/shell_linux.c
-+++ b/pkg/ui/linux/shell_linux.c
+--- pkg/ui/linux/shell_linux.c
++++ pkg/ui/linux/shell_linux.c
 @@ -3,7 +3,9 @@
  // coalescing event inbox, wake pipe, shared XKB key decoding, scale snapping, headless runner,
  // and public blood_linux_* / blood_ui_* entry points; delegates protocol specifics to
@@ -82,8 +82,8 @@
          while (n > 0 && (s->title[n - 1] == '\n' || s->title[n - 1] == 0)) n--;
          s->title[n] = 0;
      }
---- a/pkg/ui/linux/x11_linux.c
-+++ b/pkg/ui/linux/x11_linux.c
+--- pkg/ui/linux/x11_linux.c
++++ pkg/ui/linux/x11_linux.c
 @@ -384,7 +384,11 @@
      }
      char exe_path[PATH_MAX];
@@ -96,8 +96,8 @@
      if (n > 0) {
          exe_path[n] = '\0';
          const char *slash = strrchr(exe_path, '/');
---- a/pkg/ui/linux/wayland_stubs.c
-+++ b/pkg/ui/linux/wayland_stubs.c
+--- pkg/ui/linux/wayland_stubs.c
++++ pkg/ui/linux/wayland_stubs.c
 @@ -1,7 +1,7 @@
  // The optional WaylandHost extension remains callable on other desktop hosts
  // and on Linux builds without the desktop development headers.

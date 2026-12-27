@@ -1,0 +1,6 @@
+Bloodshot renders motion graphics, explainer animations and ray-traced films
+from code, and edits and renders video projects described in JSON. The same
+input always gives the same frames.
+
+It needs no display. It uses the GPU through Vulkan, or the CPU when
+graphics/mesa-dri provides a software driver.
