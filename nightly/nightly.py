@@ -233,6 +233,7 @@ done > /tmp/newdirs
 rm -rf /home/bloodtest/st; sh /root/w/nr.sh nightly JOBS $(cat $D /tmp/newdirs) > /dev/null 2>&1; true
 """
 
+NO_C_LIBRARY = re.compile(r"undefined symbol: blood_(quic|ui)_")  # C code we do not build on FreeBSD
 NAME = re.compile(r"^(.*) \(depth \d+, \w+\) \w+$")
 
 
@@ -327,7 +328,7 @@ def test_all(info):
     seen, ours, upstream, unsure, flaky = {}, [], [], [], []
     for h in HOSTS:
         for t, why in res[h["name"]]["fails"].items():
-            if t not in known and not t.startswith(prefixes):
+            if t not in known and not t.startswith(prefixes) and not NO_C_LIBRARY.search(why):
                 seen.setdefault(t, []).append((h, why))
     say(f"{len(seen)} failures not on the known list")
     for t, where in list(seen.items())[:40]:
