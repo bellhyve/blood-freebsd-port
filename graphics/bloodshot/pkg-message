@@ -8,8 +8,9 @@ Try it:
 
 	bloodshot demo copper_relay --render relay.mp4
 
-Films with a transparent background (ProRes 4444, WebM) need the zscale
-filter, which FreeBSD's ffmpeg package leaves out. Other formats work.
+Bloodshot runs its own copy of ffmpeg, from the bloodshot-ffmpeg package,
+and leaves yours alone. To use yours, build the port without OWN_FFMPEG;
+transparent films then need an ffmpeg built with the ZIMG option.
 
 The project editor's vulkan engine needs a Bloodshot source checkout;
 its default engine works.

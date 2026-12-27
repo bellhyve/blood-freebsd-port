@@ -2,6 +2,16 @@
 
 What each merge of upstream `dev` into the `freebsd` branch cost, newest first.
 
+## 2026-12-27: `324b47f2` to `0c2a6cc1`
+
+- **Upstream:** 298 commits.
+- **Conflicts:** 22 files; 10 spots settled by rule, the rest by the agent, which also read 107 lines
+  that depend on the operating system. The first night the job ran all of this unattended.
+- **Fixed by hand afterwards:** two new tests read the write end of a pipe and expect an error.
+  FreeBSD's pipes work in both directions, so the read waited forever; that check is skipped there.
+- **Suites:** 135 of 148 clean on 14.5 and 136 on 15.1. No repeatable failure is new to FreeBSD.
+- **Bootstrap:** the result rebuilds itself identically.
+
 ## 2026-12-26: `6a02c234` to `324b47f2`
 
 - **Upstream:** 270 commits.

@@ -1,0 +1,5 @@
+The ffmpeg and ffprobe programs that Bloodshot runs, built with the zimg
+library so that films with a transparent background render correctly.
+
+They are installed in libexec/bloodshot, outside the search path, and do
+not conflict with or replace multimedia/ffmpeg.

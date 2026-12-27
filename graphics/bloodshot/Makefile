@@ -13,7 +13,7 @@ ONLY_FOR_ARCHS=		amd64
 ONLY_FOR_ARCHS_REASON=	lang/blood is only available for amd64
 IGNORE_FreeBSD_14=	is untested on FreeBSD 14
 
-BUILD_DEPENDS=	blood>=0.0.23.20261226:lang/blood \
+BUILD_DEPENDS=	blood>=0.0.24.20261227:lang/blood \
 		vulkan-headers>0:graphics/vulkan-headers
 LIB_DEPENDS=	libcairo.so:graphics/cairo \
 		libavcodec.so:multimedia/ffmpeg \
@@ -26,8 +26,7 @@ LIB_DEPENDS=	libcairo.so:graphics/cairo \
 		libwayland-client.so:graphics/wayland \
 		libwgpu_native.so:graphics/wgpu-native \
 		libxkbcommon.so:x11/libxkbcommon
-RUN_DEPENDS=	ffmpeg:multimedia/ffmpeg \
-		glslc:graphics/shaderc \
+RUN_DEPENDS=	glslc:graphics/shaderc \
 		${LOCALBASE}/lib/libvulkan.so:graphics/vulkan-loader \
 		noto-basic>0:x11-fonts/noto-basic
 
@@ -42,6 +41,13 @@ GH_TAGNAME=	fa47898dacede5d18572f975c8987950b59cb4ac
 GH_TUPLE=	anomalyco:blood:f3fc22cb0beab5bef698feaf274a7d472deb61af:blood
 
 PLIST_FILES=	bin/bloodshot
+
+OPTIONS_DEFINE=		OWN_FFMPEG
+OPTIONS_DEFAULT=	OWN_FFMPEG
+OWN_FFMPEG_DESC=	Run a private FFmpeg with zscale, not the one in PATH
+
+OWN_FFMPEG_RUN_DEPENDS=		${LOCALBASE}/libexec/bloodshot/ffmpeg:multimedia/bloodshot-ffmpeg
+OWN_FFMPEG_RUN_DEPENDS_OFF=	ffmpeg:multimedia/ffmpeg
 
 # graphics/wgpu-native sets no SONAME, so its package does not claim the library and pkg would refuse
 # to install this one.
@@ -77,6 +83,12 @@ post-patch:
 	@${GREP} -rlE '<webgpu/' ${WRKSRC}/src/linux ${WRKSRC}/src/vendor ${WRKSRC}/pkg/ui/linux | \
 		${XARGS} ${REINPLACE_CMD} -e 's,<webgpu/,<wgpu-native/,g'
 	@${REINPLACE_CMD} -e 's,0\.0\.0-local,${DISTVERSION},' ${WRKSRC}/src/cli/bloodshot.blood
+
+post-patch-OWN_FFMPEG-on:
+	@${GREP} -rlE '"ff(mpeg|probe)"' ${WRKSRC}/src/host ${WRKSRC}/src/project --include '*.blood' | \
+		${XARGS} ${REINPLACE_CMD} -E \
+		-e 's!(command\(|args\[0\]\.clone\(\) \} else \{ )"(ffmpeg|ffprobe)"!\1"${LOCALBASE}/libexec/bloodshot/\2"!' \
+		-e 's!"(ffmpeg|ffprobe)"(, "-)!"${LOCALBASE}/libexec/bloodshot/\1"\2!'
 
 do-build:
 	@${MKDIR} ${WRKDIR}/home ${WRKDIR}/tmp

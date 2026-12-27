@@ -345,3 +345,16 @@ index fe390bf..933e3ab 100644
      if (bits & SKIP_SPHERE_CLOUD) != 0u32 {
          out.push("$platform: SphereCloud3D is skipped (requires MetalRT on macOS)")
      }
+diff --git src/verify/visual_text.blood src/verify/visual_text.blood
+index 9b1a2b1..dfc0fab 100644
+--- src/verify/visual_text.blood
++++ src/verify/visual_text.blood
+@@ -171,7 +171,7 @@ priv fn record_word_collision(p: WordPair, text_bytes: [u8], mut hits: Vec<WordC
+         if same_ab || same_ba {
+             let next_span = if h.last_frame == f { h.span_frames } else { h.span_frames + 1 }
+             let next_min = if gap < h.min_gap_pt { gap } else { h.min_gap_pt }
+-            hits[hi] = WordCollisionHit { last_frame: f, span_frames: next_span, min_gap_pt: next_min, ..h }
++            hits[hi] = WordCollisionHit { last_frame: f, span_frames: next_span, min_gap_pt: next_min, ..h.clone() }
+             return
+         }
+     }
