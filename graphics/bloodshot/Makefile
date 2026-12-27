@@ -1,5 +1,6 @@
 PORTNAME=	bloodshot
 DISTVERSION=	0.1.1.20261226
+PORTREVISION=	1
 CATEGORIES=	graphics multimedia
 
 MAINTAINER=	daniel@belltech.it

@@ -63,4 +63,9 @@ that it runs on every supported release. `make BLOOD_BOOTSTRAP=yes` always uses 
    `make bootstrap-tarball`, attach the file to the fork's release for that tag, and run
    `make makesum` again. The nightly job's compiler for the same commit is the same thing.
 
+4. Never publish a changed package under the same version: the CDN keeps each file for 30 days. Bump
+   `PORTREVISION` instead.
+5. After publishing, install from the live repo on a system that uses FreeBSD's `quarterly` packages,
+   and run each program. Ours are built against `latest`.
+
 Every merge from upstream is recorded in [MERGELOG.md](MERGELOG.md).
