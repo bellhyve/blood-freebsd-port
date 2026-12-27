@@ -12,8 +12,8 @@ Bloodshot runs its own copy of ffmpeg, from the bloodshot-ffmpeg package,
 and leaves yours alone. To use yours, build the port without OWN_FFMPEG;
 transparent films then need an ffmpeg built with the ZIMG option.
 
-The project editor's vulkan engine needs a Bloodshot source checkout;
-its default engine works.
+The project editor's vulkan engine and transparent output need a
+Bloodshot source checkout; its default engine works.
 
 Not tested yet: GPUs, hardware encoding and the viewer window. Some
 ray-traced glass may look wrong.

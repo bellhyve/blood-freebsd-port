@@ -8,6 +8,8 @@ Ports of [Blood](https://blood-lang.org), built from the FreeBSD branch at
   which need neither the compiler nor LLVM
 - `graphics/bloodshot` (experimental, FreeBSD 15 only for now): [Bloodshot](https://github.com/anomalyco/bloodshot),
   the code-first film studio
+- `multimedia/bloodshot-ffmpeg`: the `ffmpeg` Bloodshot runs, with the `zscale` filter FreeBSD's package
+  leaves out. It never replaces `multimedia/ffmpeg`.
 
 They are maintained outside the upstream project, so please report FreeBSD problems to that fork.
 
@@ -24,6 +26,7 @@ fetch -o /usr/local/etc/pkg/repos/blood.conf https://blood.freebsd-pkgmir.bellto
 pkg update -r blood
 pkg install blood-tools   # the tools
 pkg install blood         # the compiler; brings in LLVM 21, about 2 GB
+pkg install bloodshot     # the film studio, experimental, FreeBSD 15 only
 ```
 
 Run `blood-tools shim` and put `~/.blood/shims` first on your `PATH` to make `rg`, `fd` and `du` run
