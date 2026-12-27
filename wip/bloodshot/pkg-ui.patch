@@ -1,0 +1,109 @@
+--- a/pkg/ui/package.blood
++++ b/pkg/ui/package.blood
+@@ -45,6 +45,24 @@
+             ]
+             ld_flags: ["-L/usr/local/lib", "-Wl,-rpath,/usr/local/lib"]
+         }
++        freebsd: Link {
++            c_sources: ["linux/wayland_stubs.c", "linux/shell_linux.c", "linux/wgpu_linux.c", "linux/text_linux.c", "linux/a11y_linux.c", "linux/protocols_linux.c"]
++            include_dirs: ["linux", "linux/third_party", "mac"]
++            c_flags: ["-std=c23", "-I/usr/local/include/freetype2", "-I/usr/local/include/harfbuzz", "-I/usr/local/include"]
++            libs: [
++                "m",
++                "optional=wayland-client",
++                "optional=xkbcommon",
++                "optional=xcb",
++                "optional=xcb-randr",
++                "optional=wgpu_native",
++                "optional=harfbuzz",
++                "optional=fontconfig",
++                "optional=freetype",
++                "optional=dbus-1",
++            ]
++            ld_flags: ["-L/usr/local/lib", "-Wl,-rpath,/usr/local/lib"]
++        }
+         // Zero-external-DLL Windows native desktop shell: owned D3D12 + DirectWrite + Win32/DComp + UIA.
+         windows: Link {
+             c_sources: ["linux/wayland_stubs.c", "win/d3d12_win.c", "win/text_win.c", "win/shell_win.c", "win/uia_win.c"]
+--- a/pkg/ui/linux/shell_linux.c
++++ b/pkg/ui/linux/shell_linux.c
+@@ -3,7 +3,9 @@
+ // coalescing event inbox, wake pipe, shared XKB key decoding, scale snapping, headless runner,
+ // and public blood_linux_* / blood_ui_* entry points; delegates protocol specifics to
+ // wayland_linux.c (Wayland xdg-shell + text-input-v3) and x11_linux.c (XCB + RandR).
++#if !defined(__FreeBSD__)
+ #define _POSIX_C_SOURCE 200809L
++#endif
+ #include "ui_linux.h"
+ #include "../ui_ime.h"
+ #include "../ui_inbox.h"
+@@ -12,6 +14,10 @@
+ UI_LINUX_DEP_LIB("wayland-client");
+ UI_LINUX_DEP_LIB("xkbcommon");
+ UI_LINUX_DEP_LIB("xcb");
++#if defined(__FreeBSD__)
++#  include <sys/types.h>
++#  include <sys/sysctl.h>
++#endif
+ #if defined(__has_include)
+ #  if __has_include(<xcb/randr.h>)
+ #    define UI_LINUX_HAS_XRANDR 1
+@@ -740,11 +746,17 @@
+ }
+ 
+ static void read_cmdline(LinuxShell *s) {
++    char buf[8192];
++#if defined(__FreeBSD__)
++    int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_ARGS, -1};
++    size_t n = sizeof(buf) - 1;
++    if (sysctl(mib, 4, buf, &n, NULL, 0) != 0) return;
++#else
+     FILE *f = fopen("/proc/self/cmdline", "rb");
+     if (!f) return;
+-    char buf[8192];
+     size_t n = fread(buf, 1, sizeof(buf) - 1, f);
+     fclose(f);
++#endif
+     buf[n] = 0;
+     const char *argv[256];
+     int argc = 0;
+@@ -834,9 +846,14 @@
+     }
+     // A window with no title still names itself: the process's own name stands in.
+     if (tl == 0) {
++#if defined(__FreeBSD__)
++        int wn = snprintf(s->title, sizeof(s->title), "%s", getprogname());
++        size_t n = wn > 0 ? strlen(s->title) : 0;
++#else
+         FILE *f = fopen("/proc/self/comm", "rb");
+         size_t n = f ? fread(s->title, 1, sizeof(s->title) - 1, f) : 0;
+         if (f) fclose(f);
++#endif
+         while (n > 0 && (s->title[n - 1] == '\n' || s->title[n - 1] == 0)) n--;
+         s->title[n] = 0;
+     }
+--- a/pkg/ui/linux/x11_linux.c
++++ b/pkg/ui/linux/x11_linux.c
+@@ -384,7 +384,11 @@
+     }
+     char exe_path[PATH_MAX];
+     const char *inst = "blood";
++#if defined(__FreeBSD__)
++    ssize_t n = snprintf(exe_path, sizeof(exe_path), "%s", getprogname());
++#else
+     ssize_t n = readlink("/proc/self/exe", exe_path, sizeof(exe_path) - 1u);
++#endif
+     if (n > 0) {
+         exe_path[n] = '\0';
+         const char *slash = strrchr(exe_path, '/');
+--- a/pkg/ui/linux/wayland_stubs.c
++++ b/pkg/ui/linux/wayland_stubs.c
+@@ -1,7 +1,7 @@
+ // The optional WaylandHost extension remains callable on other desktop hosts
+ // and on Linux builds without the desktop development headers.
+ #include <stdint.h>
+-#ifdef __linux__
++#if defined(__linux__) || defined(__FreeBSD__)
+ #include "ui_linux.h"
+ #endif
+ 

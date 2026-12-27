@@ -1,14 +1,23 @@
 Command-line tools from the Blood project, written entirely in Blood:
 
 bawk		awk interpreter
+bbat		file viewer with syntax highlighting, like bat
+bbench		command benchmark tool, like hyperfine
 bcsv		CSV and TSV counter, filter and converter
 bdiff		diff and unified patch tool
 bdu		disk usage analyzer
 bfd		file finder that takes fd's options
+bfzf		fuzzy finder, like fzf
 bgrep		recursive search that takes ripgrep's options
 bjq		JSON filter that takes jq's expressions
+blood-loc	lines of code counter
+blood-md	Markdown viewer for the terminal
+blood-sd	find and replace, like sd
+bpm		process viewer
+bsed		stream editor
 bsort		text and binary record sorter
 bsqlite		runs SQL scripts on SQLite databases
 btoml		TOML query and edit tool
+bwc		line, word and byte counter
 
 blood-tools makes rg, fd, du, jq and awk run the Blood versions.

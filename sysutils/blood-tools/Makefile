@@ -22,11 +22,14 @@ USE_GITHUB=	yes
 GH_ACCOUNT=	bellhyve
 GH_PROJECT=	blood
 
-# program:entry point
-_TOOLS=		bawk:bawk2.main bcsv:bcsv.main bdiff:bdiff.main bdu:bdu.main \
-		bfd:bfd.main bgrep:bgrep.main bjq:bjq.main \
-		blood-tools:blood_tools.main bsort:bsort.main \
-		bsqlite:bsqlitecli.main btoml:btoml.main
+# program:entry point.  bmd is installed as blood-md: sysutils/bmd owns that name.
+_TOOLS=		bawk:bawk2.main bbat:bbat.main bbench:bbench.main \
+		bcsv:bcsv.main bdiff:bdiff.main bdu:bdu.main bfd:bfd.main \
+		bfzf:bfzf.main bgrep:bgrep.main bjq:bjq.main \
+		blood-loc:blood_loc.main blood-md:bmd.main \
+		blood-sd:blood_sd.main blood-tools:blood_tools.main \
+		bpm:bpm.main bsed:bsed.main bsort:bsort.main \
+		bsqlite:bsqlitecli.main btoml:btoml.main bwc:bwc.main
 
 # BLOOD_CPU=generic: programs target AVX2 unless told otherwise.
 _BLOOD_ENV=	HOME=${WRKDIR}/home XDG_CACHE_HOME=${WRKDIR}/home/.cache \
