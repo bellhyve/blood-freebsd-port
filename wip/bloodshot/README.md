@@ -4,7 +4,7 @@ Bloodshot `fa47898` with `bloodshot-fa47898.patch`, and Blood's `pkg/ui` snapsho
 
 - The CLI and both sample films build with `lang/blood`, clang 21 and packages.
 - Stills are right. `copper_relay` (150 frames, sound) and `celadon` (120 frames) render to complete MP4 files on Mesa's software Vulkan.
-- **Open:** after a movie is written, the program crashes in `ui_gpu_destroy`, when `wgpuShaderModuleRelease` frees the module. It is the same address every time. Stills don't crash, and neither does opening and closing the GPU alone.
+- **Fixed:** programs crashed after writing a movie. FreeBSD before 15.2 starts child processes on a 4 KiB heap block and overruns it when many libraries are loaded (https://bugs.freebsd.org/295991). `src/freebsd/spawn_stack.c` supplies a larger stack. Drop it when 15.1 and 14.5 are gone. Blood itself and `blood-tools` load too few libraries to be affected.
 - Not run: the test suite, the project editor, the window, a real GPU, hardware encoding.
 
 To build:

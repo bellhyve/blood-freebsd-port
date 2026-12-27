@@ -1,9 +1,10 @@
-From 82a7b934b864f2ad5ca368605bff6d99a5fb8c7a Mon Sep 17 00:00:00 2001
+From aa4ee82d27def48526a136d451aa337ed6d29cc6 Mon Sep 17 00:00:00 2001
 From: "Daniel J. Bell" <daniel@belltower.it>
 Date: Sat, 26 Dec 2026 20:55:16 -0500
 Subject: [PATCH] Build and run on FreeBSD
 
 ---
+ src/freebsd/spawn_stack.c               | 32 ++++++++++++++++++
  src/host/capture/capture_png.blood      |  2 +-
  src/host/capture/render_loop.blood      |  2 +-
  src/host/encode/encode_ffmpeg.blood     |  2 +-
@@ -22,8 +23,47 @@ Subject: [PATCH] Build and run on FreeBSD
  src/project/text/font_list.blood        |  4 +--
  src/stage/text/type_style_tests.blood   |  4 +--
  src/verify/scene/scene3d_material.blood |  4 +--
- 18 files changed, 73 insertions(+), 21 deletions(-)
+ 19 files changed, 105 insertions(+), 21 deletions(-)
+ create mode 100644 src/freebsd/spawn_stack.c
 
+diff --git a/src/freebsd/spawn_stack.c b/src/freebsd/spawn_stack.c
+new file mode 100644
+index 0000000..ce1e8d9
+--- /dev/null
++++ b/src/freebsd/spawn_stack.c
+@@ -0,0 +1,32 @@
++// Before FreeBSD 15.2, libc runs a posix_spawn child on a 4 KiB heap block. Resolving a symbol
++// there takes stack for every loaded library, so with this many it writes past the block and
++// corrupts the heap (https://bugs.freebsd.org/295991). libc calls this rfork_thread instead of its
++// own; it moves the child to a larger stack with a guard page.
++#include <sys/types.h>
++#include <sys/mman.h>
++#include <dlfcn.h>
++#include <errno.h>
++#include <stddef.h>
++#include <unistd.h>
++
++enum { STACK_BYTES = 256 * 1024, GUARD_BYTES = 4096 };
++
++pid_t rfork_thread(int flags, void *stack, int (*run)(void *), void *arg) {
++  static pid_t (*_Atomic libc_rfork_thread)(int, void *, int (*)(void *), void *);
++  if (!libc_rfork_thread) {
++    void *found = dlsym(RTLD_NEXT, "rfork_thread");
++    if (!found) _exit(127);
++    libc_rfork_thread = (pid_t (*)(int, void *, int (*)(void *), void *))found;
++  }
++  char *block = MAP_FAILED;
++  if ((flags & RFSPAWN) && stack)
++    block = mmap(NULL, GUARD_BYTES + STACK_BYTES, PROT_READ | PROT_WRITE, MAP_ANON | MAP_PRIVATE, -1, 0);
++  if (block == MAP_FAILED) return libc_rfork_thread(flags, stack, run, arg);
++  (void)mprotect(block, GUARD_BYTES, PROT_NONE);
++  // RFSPAWN returns once the child has called exec or exited, so nothing uses the stack after this.
++  pid_t pid = libc_rfork_thread(flags, block + GUARD_BYTES + STACK_BYTES, run, arg);
++  int saved = errno;
++  (void)munmap(block, GUARD_BYTES + STACK_BYTES);
++  errno = saved;
++  return pid;
++}
 diff --git a/src/host/capture/capture_png.blood b/src/host/capture/capture_png.blood
 index dec84ac..c260376 100644
 --- a/src/host/capture/capture_png.blood
@@ -171,7 +211,7 @@ index e2f70f4..3fabb49 100644
    CPU_ZERO(&set);
    if (sched_getaffinity(0,sizeof set,&set)==0) detected=CPU_COUNT(&set);
 diff --git a/src/package.blood b/src/package.blood
-index e8be2f6..1187e12 100644
+index e8be2f6..6bd2de3 100644
 --- a/src/package.blood
 +++ b/src/package.blood
 @@ -58,6 +58,49 @@ Package {
@@ -179,7 +219,7 @@ index e8be2f6..1187e12 100644
              ld_flags: ["-L/usr/local/lib", "-Wl,-rpath,/usr/local/lib"]
          }
 +        freebsd: Link {
-+            c_sources: ["linux/canvas.c", "linux/layer.c", "linux/stamps.c", "linux/custom.c", "linux/text.c", "linux/outline.c", "linux/image.c", "linux/video.c", "linux/linear.c", "linux/linear_optical.c", "linux/linear_writer.c", "linux/linear_seq.c", "linux/exr.c", "linux/exr_decode.c", "linux/exr_plate.c", "linux/unsupported.c", "linux/plane.c", "linux/surface.c", "linux/cylinder.c", "linux/recovery.c",
++            c_sources: ["freebsd/spawn_stack.c", "linux/canvas.c", "linux/layer.c", "linux/stamps.c", "linux/custom.c", "linux/text.c", "linux/outline.c", "linux/image.c", "linux/video.c", "linux/linear.c", "linux/linear_optical.c", "linux/linear_writer.c", "linux/linear_seq.c", "linux/exr.c", "linux/exr_decode.c", "linux/exr_plate.c", "linux/unsupported.c", "linux/plane.c", "linux/surface.c", "linux/cylinder.c", "linux/recovery.c",
 +                "linux/fx_banks.c", "linux/negative.c", "linux/aperture.c", "linux/bloom.c", "linux/compute.c", "linux/rows.c", "linux/receipt.c", "linux/project_os.c", "linux/stamp/compiler.c", "linux/stamp/record.c", "linux/stamp/volume.c",
 +                "linux/trace/gpu/dispatch.c", "linux/trace/gpu/packet.c", "linux/trace/gpu/pages.c",
 +                "linux/trace/gpu/plume.c",
