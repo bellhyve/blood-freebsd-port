@@ -2,6 +2,16 @@
 
 What each merge of upstream `dev` into the `freebsd` branch cost, newest first.
 
+## 2026-12-26: `6a02c234` to `324b47f2`
+
+- **Upstream:** 270 commits.
+- **Conflicts:** 11 spots in 10 files, all settled by rule (`nightly/spelling.py`), without the agent.
+- **Fixed by hand afterwards:** one test that expects clang and its tools to carry matching numbers,
+  which FreeBSD's `clangNN` ports don't follow.
+- **Suites:** 136 of 148 clean on 14.5 and 15.1. No repeatable failure is new to FreeBSD.
+- **Bootstrap:** the nightly built its own starter compiler from the merged source. The result
+  rebuilds itself identically.
+
 ## 2026-12-26: `32e0c702` to `6a02c234`
 
 - **Upstream:** 910 commits since yesterday.
