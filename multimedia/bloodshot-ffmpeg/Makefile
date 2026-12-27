@@ -1,5 +1,6 @@
 PORTNAME=	ffmpeg
 DISTVERSION=	9.0.2
+PORTREVISION=	1
 CATEGORIES=	multimedia
 MASTER_SITES=	https://ffmpeg.org/releases/
 PKGNAMEPREFIX=	bloodshot-
@@ -15,15 +16,15 @@ ONLY_FOR_ARCHS=		amd64
 ONLY_FOR_ARCHS_REASON=	graphics/bloodshot is only available for amd64
 
 BUILD_DEPENDS=	ffnvcodec-headers>=11.1.5.2:multimedia/ffnvcodec-headers \
-		nasm:devel/nasm
+		libx264>0:multimedia/libx264 \
+		nasm:devel/nasm \
+		x265>0:multimedia/x265
 LIB_DEPENDS=	libSvtAv1Enc.so:multimedia/svt-av1 \
 		libdav1d.so:multimedia/dav1d \
 		libdrm.so:graphics/libdrm \
 		libopus.so:audio/opus \
 		libva.so:multimedia/libva \
 		libvpx.so:multimedia/libvpx \
-		libx264.so:multimedia/libx264 \
-		libx265.so:multimedia/x265 \
 		libzimg.so:graphics/sekrit-twc-zimg
 
 USES=		compiler:c17 gmake localbase:ldflags pkgconfig tar:xz
@@ -60,6 +61,13 @@ CONFIGURE_ARGS=	--prefix="${PREFIX}/libexec/bloodshot" \
 		--enable-zlib
 ALL_TARGET=	ffmpeg ffprobe
 
+# x264 and x265 change library number with every release, so FreeBSD's quarterly and latest packages
+# differ. Private copies let this package work with both.
+_OWN_LIBS=	x264 x265
+CONFIGURE_ARGS+=	--extra-ldflags="-Wl,-rpath,${PREFIX}/libexec/bloodshot"
+NO_SHLIB_REQUIRES_GLOB=	libx264.so.* libx265.so.*
+NO_SHLIB_PROVIDES_GLOB=	libx264.so.* libx265.so.*
+
 PLIST_FILES=	libexec/bloodshot/ffmpeg \
 		libexec/bloodshot/ffprobe
 
@@ -67,6 +75,10 @@ do-install:
 	@${MKDIR} ${STAGEDIR}${PREFIX}/libexec/bloodshot
 .for p in ffmpeg ffprobe
 	${INSTALL_PROGRAM} ${WRKSRC}/${p} ${STAGEDIR}${PREFIX}/libexec/bloodshot/
+.endfor
+.for l in ${_OWN_LIBS}
+	${INSTALL_LIB} ${LOCALBASE}/lib/lib${l}.so.[0-9]* ${STAGEDIR}${PREFIX}/libexec/bloodshot/
+	@cd ${STAGEDIR}${PREFIX} && ${LS} libexec/bloodshot/lib${l}.so.* >> ${TMPPLIST}
 .endfor
 
 .include <bsd.port.mk>

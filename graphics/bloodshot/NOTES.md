@@ -13,3 +13,4 @@ What was tested with this port, and what is known to fail.
 - Not run: the window, a real GPU, hardware encoding.
 - `renameat2` exists on 15.1; 14.5 is unchecked.
 - Blood 0.0.24 rejects one line that Bloodshot's pinned 0.0.23 accepts (`src/verify/visual_text.blood`, a struct update from a borrowed element); `patch-src` clones it.
+- Packages are built against FreeBSD's `latest` packages but must also run with `quarterly`, the default. Test the live package on a quarterly system: the first `bloodshot-ffmpeg` needed a newer `libx265` than quarterly has. It now carries its own x264 and x265, so `stage-qa` reports those two as undeclared.
