@@ -213,10 +213,10 @@ def starter(host):
 BUILD = r"""
 set -e
 F=/root/w/f; rm -rf $F/db* $F/b[123] $F/rel; mkdir -p $F/h $F/t
-(cd $F/ir; CC=/usr/local/bin/clang21 JOBS=28 nice sh bootstrap.sh > $F/log1 2>&1) || {
+(cd $F/ir; CC=/usr/bin/cc JOBS=28 nice sh bootstrap.sh > $F/log1 2>&1) || {
 	echo "the starter did not build"; grep -v icf= $F/log1 | tail -12 | cut -c1-400; exit 1; }
 mv $F/ir/blood0 $F/b1; rm -rf $F/ir; cd /root/src-t
-E="env HOME=$F/h TMPDIR=$F/t BLOOD_CALLS=off BLOOD_OBJ_CACHE=0 BLOOD_CPU=generic BLOOD_CC=/usr/local/bin/clang21"
+E="env HOME=$F/h TMPDIR=$F/t BLOOD_CALLS=off BLOOD_OBJ_CACHE=0 BLOOD_CPU=generic BLOOD_CC=/usr/bin/cc"
 b() { $E BLOOD_STD_STORE=0 BLOOD_JOBS=28 nice $1 --db $F/db$3 build blood.drive.main -o $2 > $F/log$3 2>&1 || {
 	echo "stage $3 failed"; grep -v icf= $F/log$3 | tail -12 | cut -c1-400; exit 1; }; }
 b $F/b1 $F/b2 2; b $F/b2 $F/b3 3

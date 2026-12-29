@@ -8,5 +8,5 @@ formatter, linter and offline language guide. Its packages include a native
 UI library. The blood-dev utility provides bootstrap verification and
 maintenance tools for Blood itself.
 
-This port builds the FreeBSD adaptation of Blood. The language and its
-standard library are still early pre-alpha.
+This is a community port, maintained outside the upstream project. The language
+and its standard library are still early pre-alpha.

@@ -31,7 +31,7 @@ RUN_DEPENDS=	glslc:graphics/shaderc \
 		${LOCALBASE}/lib/libvulkan.so:graphics/vulkan-loader \
 		noto-basic>0:x11-fonts/noto-basic
 
-USES=		gl llvm:21,build,noexport xorg
+USES=		gl xorg
 USE_GL=		glu
 USE_XORG=	xcb
 
@@ -61,7 +61,7 @@ _UNUSED_PKGS=	abi/export_tests math/tex ui/android ui/app ui/desktop ui/examples
 # BLOOD_CPU=generic: programs target AVX2 unless told otherwise.
 _BLOOD_ENV=	HOME=${WRKDIR}/home XDG_CACHE_HOME=${WRKDIR}/home/.cache \
 		TMPDIR=${WRKDIR}/tmp \
-		BLOOD_CALLS=off BLOOD_CC=${LOCALBASE}/bin/clang${LLVM_VERSION} \
+		BLOOD_CALLS=off BLOOD_CC=${CC} \
 		BLOOD_CPU=generic BLOOD_JOBS=${MAKE_JOBS_NUMBER} \
 		BLOOD_OBJ_CACHE=0 BLOOD_TOOLCHAIN=local
 

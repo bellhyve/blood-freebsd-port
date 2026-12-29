@@ -1,24 +1,24 @@
 PORTNAME=	blood
-DISTVERSIONPREFIX=	v
-DISTVERSION=	0.0.26
-DISTVERSIONSUFFIX=	-freebsd.1
+DISTVERSIONPREFIX=	freebsd-
+DISTVERSION=	0.0.26.20261229
+PORTREVISION=	1
 CATEGORIES=	lang
 MASTER_SITES=	https://github.com/${GH_ACCOUNT}/${PORTNAME}/releases/download/${BOOT_TAG}/:boot
 DISTFILES=	${BOOT_ARCHS:@a@${BOOT_PREFIX}${a}.tar.xz:boot@}
 
-MAINTAINER=	ale@FreeBSD.org
+MAINTAINER=	daniel@belltech.it
 COMMENT=	Memory-safe systems language with typed effects and verification
 WWW=		https://blood-lang.org/ \
-		https://github.com/alexdupre/blood
+		https://github.com/bellhyve/blood
 
 LICENSE=	MIT
 LICENSE_FILE=	${WRKSRC}/LICENSE
 
-ONLY_FOR_ARCHS=	aarch64 amd64
+ONLY_FOR_ARCHS=	amd64
 ONLY_FOR_ARCHS_REASON=	requires a native bootstrap compiler
 
 USE_GITHUB=	yes
-GH_ACCOUNT=	alexdupre
+GH_ACCOUNT=	bellhyve
 
 # No telemetry, no network and no shared object cache: everything the build
 # reads or writes stays under ${WRKDIR}. BLOOD_CPU=generic keeps the package
@@ -40,7 +40,7 @@ PLIST_FILES=	bin/blood \
 		bin/blood-dev
 PORTDATA=	THIRD-PARTY-NOTICES.md UNICODE-LICENSE.txt guide migrations \
 		std-store
-PORTDOCS=	README.md freebsd-bootstrap.md
+PORTDOCS=	README.md
 
 OPTIONS_DEFINE=	DOCS GIT LLVM
 
@@ -51,10 +51,10 @@ GIT_RUN_DEPENDS=	git:devel/git
 LLVM_USES=		llvm:23,run,noexport
 
 # Pin the seed independently: a source update need not change the bootstrap ABI.
-BOOT_VERSION=	0.0.26
-BOOT_TAG=	v${BOOT_VERSION}-freebsd.1
-BOOT_PREFIX=	blood-bootstrap-${BOOT_VERSION}-freebsd-
-BOOT_ARCHS=	${ARCH:S/aarch64/arm64/}
+BOOT_VERSION=	0.0.26.20261229
+BOOT_TAG=	freebsd-${BOOT_VERSION}
+BOOT_PREFIX=	blood-bootstrap-${BOOT_VERSION}-freebsd14-
+BOOT_ARCHS=	${ARCH}
 BOOT_BLOOD=	${WRKDIR}/${BOOT_PREFIX}${BOOT_ARCHS}/blood
 
 .include <bsd.port.pre.mk>
@@ -65,7 +65,7 @@ IGNORE=		requires FreeBSD 14.5 or later for native inotify and the bootstrap ABI
 
 # Checksum every architecture's seed, not just the one this host fetches.
 .if make(makesum)
-BOOT_ARCHS=	${ONLY_FOR_ARCHS:S/aarch64/arm64/}
+BOOT_ARCHS=	${ONLY_FOR_ARCHS}
 .endif
 
 # The store is sealed against the exact compiler image that built it, so the
@@ -97,8 +97,7 @@ do-install:
 
 do-install-DOCS-on:
 	@${MKDIR} ${STAGEDIR}${DOCSDIR}
-	${INSTALL_DATA} ${WRKSRC}/README.md ${WRKSRC}/docs/freebsd-bootstrap.md \
-		${STAGEDIR}${DOCSDIR}
+	${INSTALL_DATA} ${WRKSRC}/README.md ${STAGEDIR}${DOCSDIR}
 
 # Run the staged compiler the way an installed one runs: outside the checkout
 # and without BLOOD_STD_STORE, so it has to find and accept its own store.
@@ -112,5 +111,12 @@ do-test:
 		${STAGEDIR}${PREFIX}/bin/blood run hello.blood
 	cd ${WRKDIR}/smoke && ${SETENV} ${TEST_ENV} \
 		${STAGEDIR}${PREFIX}/bin/blood guide language > /dev/null
+
+# Maintainer: run after "make build" on the oldest supported FreeBSD, and upload the result.
+bootstrap-tarball:
+	@${RM} -r ${WRKDIR}/boot && ${MKDIR} ${WRKDIR}/boot/${BOOT_PREFIX}${ARCH}
+	${CP} -p ${WRKDIR}/bin/blood ${WRKDIR}/boot/${BOOT_PREFIX}${ARCH}/
+	${TAR} -cJf ${_DISTDIR}/${BOOT_PREFIX}${ARCH}.tar.xz --uid 0 --gid 0 \
+		-C ${WRKDIR}/boot ${BOOT_PREFIX}${ARCH}
 
 .include <bsd.port.post.mk>

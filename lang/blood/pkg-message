@@ -13,7 +13,8 @@ Blood is early pre-alpha. The ownership checker has known gaps, and its
 cryptography and TLS are unaudited. Do not use them in production.
 
 Please report FreeBSD-specific issues to
-https://github.com/alexdupre/blood/issues.
+https://github.com/bellhyve/blood, not to the
+upstream project.
 EOM
 }
 ]

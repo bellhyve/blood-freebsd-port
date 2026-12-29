@@ -1,6 +1,7 @@
 PORTNAME=	blood-tools
 DISTVERSIONPREFIX=	freebsd-
 DISTVERSION=	0.0.26.20261229
+PORTREVISION=	1
 CATEGORIES=	sysutils textproc
 
 MAINTAINER=	daniel@belltech.it
@@ -15,8 +16,6 @@ ONLY_FOR_ARCHS=		amd64
 ONLY_FOR_ARCHS_REASON=	lang/blood is only available for amd64
 
 BUILD_DEPENDS=	blood>=${DISTVERSION}:lang/blood
-
-USES=		llvm:21,build,noexport
 
 USE_GITHUB=	yes
 GH_ACCOUNT=	bellhyve
@@ -34,7 +33,7 @@ _TOOLS=		bawk:bawk2.main bbat:bbat.main bbench:bbench.main \
 # BLOOD_CPU=generic: programs target AVX2 unless told otherwise.
 _BLOOD_ENV=	HOME=${WRKDIR}/home XDG_CACHE_HOME=${WRKDIR}/home/.cache \
 		TMPDIR=${WRKDIR}/tmp \
-		BLOOD_CALLS=off BLOOD_CC=${LOCALBASE}/bin/clang${LLVM_VERSION} \
+		BLOOD_CALLS=off BLOOD_CC=${CC} \
 		BLOOD_CPU=generic BLOOD_JOBS=${MAKE_JOBS_NUMBER} \
 		BLOOD_OBJ_CACHE=0
 
