@@ -1,10 +1,12 @@
-Blood is a systems programming language that compiles to native code and
-WebAssembly. It checks ownership at compile time, with no garbage collector
-and no lifetime parameters.
+Blood is a self-hosting, memory-safe systems programming language with
+compile-time ownership checking, typed effects and built-in verification.
+It has no garbage collector or lifetime annotations, and it compiles to
+native code and WebAssembly.
 
-Functions list the services they use, such as the file system or the clock,
-so tests can replace them. Checks and tests are incremental, and
-property-based testing, model checking and structured concurrency are built in.
+The compiler includes a package manager, incremental checker and test runner,
+formatter, linter and offline language guide. Its packages include a native
+UI library. The blood-dev utility provides bootstrap verification and
+maintenance tools for Blood itself.
 
-Blood is early pre-alpha and changes without backward compatibility. This is
-a community port to FreeBSD, maintained outside the upstream project.
+This port builds the FreeBSD adaptation of Blood. The language and its
+standard library are still early pre-alpha.
