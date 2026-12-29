@@ -56,7 +56,8 @@ FreeBSD 14.5, so it runs on every supported release, and pinned separately from 
 
 ## Updating
 
-1. Tag the fork `freebsd-<upstream version>.<yyyymmdd>` and set `DISTVERSION` to match in both ports.
+1. Tag the fork `freebsd-<upstream version>.<yyyymmdd>`, plus `.1` for a second one that day, and
+   set `DISTVERSION` to match in both ports.
 2. Run `make makesum`, build, and install each port.
 3. Make a new bootstrap when the pinned one can't build the source. Set `BOOT_VERSION` to
    `DISTVERSION`, pack the nightly job's compiler for the same commit (or run `make build` and

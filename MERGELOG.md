@@ -2,6 +2,19 @@
 
 What each merge of upstream `dev` into the `freebsd` branch cost, newest first.
 
+## 2026-12-29: `725597a9` to `95fa94e2`
+
+- **Upstream:** 227 commits. **Conflicts:** 2 files.
+- **Alex Dupre's `freebsd-bootstrap`** is merged. The compiler now also accepts upstream's own
+  four-variant `std.os.Os`, so it can check upstream's source directly.
+- **Four failures we had blamed on upstream were ours:** the nightly job never compared them with a
+  clean checkout, and now it does. Range locks called step-counted helpers from uncounted code; the
+  other three were a guide size limit (two tests) and an expected CPU name.
+- **Base Clang:** the nightly job builds the compiler with it on 14.5.
+- **Suites:** 138 of 149 clean on 14.5 and 15.1. The only failure outside the known list, `blake3
+  keyed 4-chunk`, fails on macOS with upstream's own source too.
+- **Bootstrap:** still `0.0.26.20261229`; the result rebuilds itself identically.
+
 ## 2026-12-29: `0c2a6cc1` to `725597a9`
 
 - **Upstream:** 1,406 commits, merged by two nightly runs: 870 up to `91cefb63`, then 536.
