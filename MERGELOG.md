@@ -2,6 +2,22 @@
 
 What each merge of upstream `dev` into the `freebsd` branch cost, newest first.
 
+## 2026-12-29: `0c2a6cc1` to `725597a9`
+
+- **Upstream:** 1,406 commits, merged by two nightly runs: 870 up to `91cefb63`, then 536.
+- **Conflicts:** 52 files, then 20.
+- **File watching:** upstream's new `pkg/watch` suite found two faults in the port. FreeBSD queues
+  `IN_MOVE_SELF` before the matching `IN_MOVED_FROM`/`IN_MOVED_TO`, so reads now reorder them. The
+  descriptor guard is now a tagged `kqueue`, since `kcmp` could not tell a watcher from a later one
+  that reused its numbers.
+- **Freed memory:** it now goes back to the system (reported in anomalyco/blood#1259). Released slabs
+  are remapped, programs default to `retain:false`, and `trim_heap` works.
+- **Tests given FreeBSD arms:** CPU probes, duplicate `Poll.register`, `posix_spawnp` errors on 14.5,
+  C debug info in the startup objects, and peak memory sampled on clock ticks.
+- **Suites:** 137 of 149 clean on 14.5 and 15.1. Four failures outside the known list also fail on
+  macOS.
+- **Bootstrap:** the result rebuilds itself identically.
+
 ## 2026-12-27: `324b47f2` to `0c2a6cc1`
 
 - **Upstream:** 298 commits.
