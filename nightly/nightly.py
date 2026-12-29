@@ -280,8 +280,10 @@ def again(host, test):
 
 def on_mac(test, tree=REPO):
     """'pass', 'fail', or 'unknown' when the test cannot run here."""
+    # A database belongs to one source tree.
+    env = MAC_ENV if tree == REPO else {**MAC_ENV, "BLOOD_DB": f"{ROOT}/mac/db-upstream"}
     try:
-        out = sh([MAC, "test", test, "--timeout", "600"], cwd=tree, timeout=2400, check=False, env=MAC_ENV)[1]
+        out = sh([MAC, "test", test, "--timeout", "600"], cwd=tree, timeout=2400, check=False, env=env)[1]
     except subprocess.TimeoutExpired:
         return "unknown"
     m = re.search(r"passed=(\d+) failed=(\d+) skipped=\d+ refused=(\d+)", out)
@@ -382,6 +384,8 @@ def main():
     except Exception as e:
         error = str(e) or repr(e)
         say("stopped: " + error)
+    for d in ("db", "db-upstream"):  # caches of many GB on a small disk
+        shutil.rmtree(f"{ROOT}/mac/{d}", ignore_errors=True)
     text = report(info, error)
     json.dump({**info, "error": error}, open(f"{LOG}/result.json", "w"), indent=1)
     open(f"{STATE}/report.txt", "w").write(text)
