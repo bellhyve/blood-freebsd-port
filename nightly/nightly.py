@@ -336,8 +336,8 @@ def test_all(info):
             flaky.append(t)
             continue
         r = on_mac(t)
-        if r == "fail" and on_mac(t, pure_upstream()) == "pass":
-            r = "pass"  # our merge broke it everywhere, so it is ours to fix
+        if r == "fail":  # upstream's fault only if it fails without our changes too
+            r = on_mac(t, pure_upstream())
         {"fail": upstream, "pass": ours, "unknown": unsure}[r].append(t)
         open(f"{LOG}/new.txt", "a").write(f"{r}\t{t}\t{[h['name'] for h, _ in where]}\t{where[0][1]}\n")
     info.update(ours=ours, upstream=upstream, unsure=unsure, flaky=flaky, skipped=max(0, len(seen) - 40),
