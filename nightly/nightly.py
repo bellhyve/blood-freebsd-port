@@ -230,7 +230,8 @@ cd /root/src-t; D=/root/w/nightly/dirs
 for p in apps/*/package.blood pkg/*/package.blood; do
 	d=${p%/package.blood}; grep -qE "^$d(/|$)" $D || { find $d -name '*_tests.blood' | grep -q . && echo $d; }
 done > /tmp/newdirs
-rm -rf /home/bloodtest/st; sh /root/w/nr.sh nightly JOBS $(cat $D /tmp/newdirs) > /dev/null 2>&1; true
+# Some tests build with a fixed compiler identity, so a cache kept from older compilers misleads them.
+rm -rf /home/bloodtest/st /home/bloodtest/.cache/blood /home/bloodtest/.local/state/blood; sh /root/w/nr.sh nightly JOBS $(cat $D /tmp/newdirs) > /dev/null 2>&1; true
 """
 
 NO_C_LIBRARY = re.compile(r"undefined symbol: blood_(quic|ui)_")  # C code we do not build on FreeBSD
@@ -287,6 +288,8 @@ def on_mac(test, tree=REPO):
     except subprocess.TimeoutExpired:
         return "unknown"
     m = re.search(r"passed=(\d+) failed=(\d+) skipped=\d+ refused=(\d+)", out)
+    if m and m.group(3) != "0":
+        return "fail"  # the compiler refuses it there too
     if not m or m.group(0).startswith("passed=0 failed=0"):
         return "unknown"
     return "pass" if m.group(2) == "0" and m.group(3) == "0" else "fail"
