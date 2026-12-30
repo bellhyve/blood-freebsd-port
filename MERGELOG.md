@@ -2,6 +2,19 @@
 
 What each merge of upstream `dev` into the `freebsd` branch cost, newest first.
 
+## 2026-12-29: Alex Dupre's range locks and 14.5 target (still at `95fa94e2`)
+
+- **Taken from his `freebsd` branch, under his name:** `std/os/range_lock.blood` with its tests, and
+  the versioned target `x86_64-unknown-freebsd14.5`. An unversioned one makes Clang define
+  `__FreeBSD__` as 8.
+- **Changed on top:** the table's lock is taken from `std.rt`, because only uncounted code may take a
+  raw lock. The 14.5 minimum does not apply to `portbld`: 14.x packages are built on 14.4, so the
+  packaged Clang on 14.5 reports `x86_64-portbld-freebsd14.4`.
+- **Not a FreeBSD fault:** a whole-file lock and a range on the same file block each other even
+  through one descriptor. macOS does the same with the lock type upstream uses there.
+- **Suites:** 138 of 149 clean on 14.5 and 15.1; outside the known list only `blake3 keyed 4-chunk`
+  fails repeatedly, as it does with upstream's own source on macOS.
+
 ## 2026-12-29: `725597a9` to `95fa94e2`
 
 - **Upstream:** 227 commits. **Conflicts:** 2 files.
