@@ -14,7 +14,7 @@ ONLY_FOR_ARCHS=		amd64
 ONLY_FOR_ARCHS_REASON=	lang/blood is only available for amd64
 IGNORE_FreeBSD_14=	is untested on FreeBSD 14
 
-BUILD_DEPENDS=	blood>=0.0.27.20261230ang/blood \
+BUILD_DEPENDS=	blood>=0.0.27.20261230:lang/blood \
 		vulkan-headers>0:graphics/vulkan-headers
 LIB_DEPENDS=	libcairo.so:graphics/cairo \
 		libavcodec.so:multimedia/ffmpeg \
