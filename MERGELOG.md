@@ -2,6 +2,17 @@
 
 What each merge of upstream `dev` into the `freebsd` branch cost, newest first.
 
+## 2026-12-31: `924ca0d8` to `b13f47b9`
+
+- **Upstream:** 640 commits; the compiler now reports 0.0.28. **Conflicts:** 39 files, settled by the
+  nightly job.
+- **Stopped at first on our setup:** upstream changed the compiler store's format, and the old and new
+  Mac compilers shared one store, so the new one found it "corrupt". They now use separate stores.
+- **Fixed:** `blas.cblas` links the ports `openblas` from `/usr/local/lib` on FreeBSD (both test
+  systems now have `openblas`), and a target-prune test counts FreeBSD's bit in its masks.
+- **Suites:** 138 of 151 clean on 14.5 and 15.1. Outside the known list only two `kv` streaming
+  tests and the `blake3` keyed test fail, and those fail on upstream's macOS build too.
+
 ## 2026-12-30: `95fa94e2` to `924ca0d8`
 
 - **Upstream:** 328 commits, including the 0.0.27 release. **Conflicts:** 10 files, all settled by
