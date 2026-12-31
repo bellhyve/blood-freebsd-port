@@ -95,9 +95,12 @@ def os_lines(old, new):
 def blood_check():
     """Build a compiler from this tree with the last good one, then check the tree with it: upstream's
     source may use anything upstream's compiler has learned since."""
-    rc, out = sh([f"{GOOD}/blood", "build", "blood.drive.main", "-o", f"{MAC}.new"], timeout=3600, check=False, env=MAC_ENV)
+    # The two compilers get separate stores: a new one may not open a store an older one wrote.
+    rc, out = sh([f"{GOOD}/blood", "build", "blood.drive.main", "-o", f"{MAC}.new"], timeout=3600, check=False,
+                 env={**MAC_ENV, "BLOOD_DB": f"{ROOT}/mac/db-good"})
     if rc == 0:
         os.replace(f"{MAC}.new", MAC)
+        shutil.rmtree(f"{ROOT}/mac/db", ignore_errors=True)  # the merge agent filled it with the old compiler
         rc, out = sh([MAC, "check"], timeout=3600, check=False, env=MAC_ENV)
     errs = [l[:400] for l in out.split("\n") if re.search(r"rejected|^error|root cause", l)]
     return [] if rc == 0 and not errs else (errs or [out[-1500:]])
@@ -387,7 +390,7 @@ def main():
     except Exception as e:
         error = str(e) or repr(e)
         say("stopped: " + error)
-    for d in ("db", "db-upstream"):  # caches of many GB on a small disk
+    for d in ("db", "db-good", "db-upstream"):  # caches of many GB on a small disk
         shutil.rmtree(f"{ROOT}/mac/{d}", ignore_errors=True)
     text = report(info, error)
     json.dump({**info, "error": error}, open(f"{LOG}/result.json", "w"), indent=1)
