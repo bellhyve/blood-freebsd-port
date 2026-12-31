@@ -2,6 +2,18 @@
 
 What each merge of upstream `dev` into the `freebsd` branch cost, newest first.
 
+## 2026-12-30: `95fa94e2` to `924ca0d8`
+
+- **Upstream:** 328 commits, including the 0.0.27 release. **Conflicts:** 10 files, all settled by
+  the nightly job.
+- **Three failures were our test setup:** some tests build with a fixed compiler identity, and the
+  test account kept its compiler cache between nights, so they linked objects from older compilers.
+  Suites now start with empty caches.
+- **Skipped on FreeBSD:** one new test of the development backend, which FreeBSD does not use.
+- **Suites:** 138 of 149 clean on 14.5 and 15.1. Outside the known list only the `bdu` Phase 2 TUI
+  tests fail, and upstream's compiler refuses them on macOS too.
+- **Bootstrap:** still `0.0.26.20261229`, which builds this source on 14.5.
+
 ## 2026-12-29: Alex Dupre's range locks and 14.5 target (still at `95fa94e2`)
 
 - **Taken from his `freebsd` branch, under his name:** `std/os/range_lock.blood` with its tests, and

@@ -1,6 +1,6 @@
 PORTNAME=	blood
 DISTVERSIONPREFIX=	freebsd-
-DISTVERSION=	0.0.26.20261229.1
+DISTVERSION=	0.0.27.20261230
 CATEGORIES=	lang
 MASTER_SITES=	https://github.com/${GH_ACCOUNT}/${PORTNAME}/releases/download/${BOOT_TAG}/:boot
 DISTFILES=	${BOOT_ARCHS:@a@${BOOT_PREFIX}${a}.tar.xz:boot@}
